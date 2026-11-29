@@ -69,16 +69,16 @@ jobs:
       - name: Check README links to Palomar submission form
         run: |
           python3 - <<'PY'
-          import pathlib, re
+          import pathlib, re, subprocess
           form = "https://submit.palomar-registry.org/"
           retired = re.compile(r"PalomarSubmission/issues/new")
           failed = False
           if form not in pathlib.Path("README.md").read_text(encoding="utf-8"):
               print(f"README.md: does not send a submitter to {form}")
               failed = True
-          for document in sorted(pathlib.Path(".").rglob("*.md")):
-              if ".lake" in document.parts:
-                  continue
+          tracked = subprocess.check_output(["git", "ls-files", "*.md"], text=True).splitlines()
+          for rel in sorted(tracked):
+              document = pathlib.Path(rel)
               for number, line in enumerate(document.read_text(encoding="utf-8").splitlines(), 1):
                   if retired.search(line):
                       print(f"{document}:{number}: retired submission form URL; use {form}")
