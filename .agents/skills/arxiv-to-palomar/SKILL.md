@@ -19,3 +19,4 @@ This is a thin Agent Skills adapter compatible with any harness supporting `.age
 - **Authoritative DONE gate:** Always run `./scripts/check-lemma.sh <Module> <Decl...>` yourself after any worker finishes; never accept prose claims or bare `lake env lean` exit 0.
 - **No stray `.lean` files:** Probe Mathlib with `lake env lean --stdin`, and put Python `fractions` skeptic scripts in `/tmp` — never inside the git repo.
 - **Harness-agnostic pre-commit guard:** Run `./scripts/install-git-hooks.sh` once after cloning so git enforces `.audit-pin`, `check-lean-sources.py`, and `lint-claims.py` regardless of which agent harness runs `git commit`.
+- **Author notification (draft-only):** After Palomar registration and Zenodo release, generate `/tmp/author-email.txt` with `scripts/draft-author-email.py` and optionally save it to Gmail Drafts via `gmail mutate create-draft` (never auto-send).

@@ -101,3 +101,13 @@ Wait until **both** `palomar-submission-preflight` (`status: pass`) and `palomar
    - Edit the Zenodo record metadata (without creating a new version) to add the Palomar registry URL (`https://palomar-registry.org/...`).
    - Add the **all-versions DOI** (concept DOI) to your ORCID record manually; double-check visibility (`Everyone`), contributor role, and citation formatting.
    - Commit the Palomar ID + Zenodo DOI badges/links to `README.md` in an untagged follow-up commit `B` on `main`.
+4. **Optional Author Notification (Draft Only — Never Auto-Send):**
+   - Keep `sources[].author_endorsement: not-contacted` in commit `A` if emailing after registration.
+   - Generate a respectful, zero-pressure notification draft (crediting the authors, stating exact scope and divergences, disclosing AI use and personal responsibility) from `formalization.yaml`:
+     ```bash
+     python3 scripts/draft-author-email.py \
+       --palomar-id PALOMAR-YYYY-MM-DD-NNNNNN \
+       --doi 10.5281/zenodo.XXXXXXXX \
+       --to <verified-author-email>
+     ```
+   - Review `/tmp/author-email.txt`, fill in the `[TODO]` specific thank-you sentence, save as a draft (e.g. `gmail mutate create-draft` — **never auto-send**), verify your From address/alias, and click Send manually.

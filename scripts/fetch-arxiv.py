@@ -74,10 +74,31 @@ def main() -> int:
         (src_dir / f"{arxiv_id}.tex").write_bytes(raw)
 
     tex_files = sorted(src_dir.rglob("*.tex"))
+    email_re = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+    emails = []
+    seen_emails = set()
+    for tf_path in tex_files:
+        try:
+            text = tf_path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        cleaned = "\n".join(line.split("%", 1)[0] for line in text.splitlines())
+        for addr in email_re.findall(cleaned):
+            low = addr.lower()
+            if low.endswith(("@example.com", "@arxiv.org")) or low in seen_emails:
+                continue
+            seen_emails.add(low)
+            emails.append(addr)
+
+    meta["candidate_emails"] = emails
+    (out_dir / "metadata.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+
     print(f"Fetched {arxiv_id} -> {out_dir}")
     print(f"Title:   {meta['title']}")
     print(f"Authors: {', '.join(meta['authors'])}")
     print(f"Cats:    {', '.join(meta['categories'])}")
+    if emails:
+        print(f"Candidate author emails (verify before drafting): {', '.join(emails)}")
     print("TeX files (pass these explicit paths to statement-auditor; Grep/Glob skip hidden .arxiv/):")
     for tf_path in tex_files:
         print(f"  {tf_path.relative_to(root)}")
