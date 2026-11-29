@@ -20,7 +20,7 @@ Binding Palomar requirements live upstream — always defer to them and to the v
 3. **Audit pin on `Challenge.lean` + `comparator.json`:** After Statement Audit passes, pin both files with `python3 scripts/check-audit-pin.py --record --auditor "..."`. Never edit `Challenge.lean` or `comparator.json` without re-auditing and updating `.audit-pin`.
 4. **Non-vacuity sanity check:** Every formalization must include a theorem in `<Name>/Basic.lean` proving that the main theorem's hypotheses are simultaneously satisfiable.
 5. **Toolchain parity:** `lean-toolchain` must match `.lake/packages/mathlib/lean-toolchain` exactly (`./scripts/check-toolchain-sync.sh`).
-6. **No unlinked run-specific kernel claims:** Never write claims like "all three kernels accepted" or "con-ron accepted" in `README.md`, `formalization.yaml`, or comments unless linked to an explicit GitHub Actions run URL (`python3 scripts/lint-claims.py`).
+6. **No unlinked run-specific kernel claims:** Never claim a specific run passed external kernels in `README.md`, `docs/`, or Lean comments unless linked to an explicit GitHub Actions run URL, and never put one-run kernel results in `formalization.yaml`, `.zenodo.json`, or `CITATION.cff` (`python3 scripts/lint-claims.py`).
 7. **Authoritative `DONE` gate:** Never treat `lake env lean` exit 0 as proof of completion (it reads stale `.olean`s and allows `sorry`). A module/lemma is `DONE` ONLY when the Orchestrator runs `./scripts/check-lemma.sh <Module> <Decl...>` and it passes (`lake build` + zero `sorry` warnings + `#print axioms` restricted to `propext`, `Classical.choice`, `Quot.sound`).
 
 ## Swarm Coordination Protocol
@@ -42,4 +42,5 @@ Five mandatory rules:
 
 - **Preflight first:** Always pass `CI` (`ci.yml`) and manual `palomar-preflight.yml` (both `submission.yml` and `render-challenge.yml`) on the exact target commit SHA before submitting.
 - **Browser sign-in is primary:** Submit commit `A` at `https://submit.palomar-registry.org/` via browser sign-in. Never automate browser OAuth. Use `scripts/palomar-monitor.py` (read-only) to poll status; keep `scripts/palomar-submit.sh` strictly as an explicit human-approved fallback.
+- **No agent registration or withdrawal:** Never call a Palomar route that registers or withdraws, and never use `.palomar/token` for anything but `GET /api/submission` and `GET /api/review`. Registration is permanent and is done by a person on the status page.
 - **Exact SHA release:** Tag commit `A` directly (`./scripts/release.sh <owner/repo> v1.0.0 <commit-A>`) only after verifying the Zenodo webhook is active. Edit Zenodo metadata afterwards to add the Palomar ID, add the all-versions DOI to ORCID manually, and add links to `README.md` in an untagged commit on `main`.

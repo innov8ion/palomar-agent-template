@@ -75,6 +75,24 @@ if ! printf '%s' "$hooks" | python3 -c 'import json,sys; hs=json.load(sys.stdin)
 fi
 echo "PASS: active Zenodo webhook confirmed."
 
+if [ ! -t 0 ]; then
+  echo "error: release.sh requires an interactive terminal for release confirmation." >&2
+  exit 1
+fi
+
+echo
+echo "Ready to publish a permanent public release (and trigger Zenodo DOI minting):"
+echo "  Repository: $repo"
+echo "  Tag:        $tag"
+echo "  Commit:     $target_sha"
+echo "  Title:      $title"
+echo
+read -r -p "Type '$tag' to confirm creating this release: " confirm
+if [ "$confirm" != "$tag" ]; then
+  echo "Aborted."
+  exit 1
+fi
+
 echo "==> Creating GitHub release $tag targeting exact commit $target_sha"
 gh release create "$tag" \
   --repo "$repo" \
@@ -88,17 +106,22 @@ import sys
 print(sys.argv[1].replace("\\", "\\\\").replace('"', '\\"'))
 PY
 )
+resp_file="$tmpdir/zenodo-response.json"
 for attempt in $(seq 1 18); do
   sleep 10
-  doi=$(curl -fsSL -G "https://zenodo.org/api/records" \
+  doi=""
+  if curl -fsSL -G "https://zenodo.org/api/records" \
     --data-urlencode "q=metadata.title:\"${escaped_title}\"" \
     --data-urlencode "all_versions=true" \
     --data-urlencode "sort=mostrecent" \
-    --data-urlencode "size=5" 2>/dev/null | python3 - "$tag" "$title" <<'PY' || true
+    --data-urlencode "size=5" \
+    -o "$resp_file" 2>/dev/null; then
+    doi=$(python3 - "$resp_file" "$tag" "$title" <<'PY' || true
 import json, sys
-tag, expected_title = sys.argv[1], sys.argv[2]
+resp_path, tag, expected_title = sys.argv[1], sys.argv[2], sys.argv[3]
 try:
-    hits = json.load(sys.stdin).get("hits", {}).get("hits", [])
+    with open(resp_path, encoding="utf-8") as fh:
+        hits = json.load(fh).get("hits", {}).get("hits", [])
 except Exception:
     raise SystemExit(0)
 for h in hits:
@@ -109,6 +132,7 @@ for h in hits:
         raise SystemExit(0)
 PY
 )
+  fi
   if [ -n "$doi" ]; then
     echo "Zenodo record minted! Version DOI / All-versions DOI: $doi"
     echo "Post-release checklist:"

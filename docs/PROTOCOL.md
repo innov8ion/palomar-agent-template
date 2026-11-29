@@ -1,6 +1,6 @@
 # 6-Stage Formalization & Publishing Protocol
 
-Detailed operational runbook for `innov8ion/palomar-agent-template`. Agents should read only the stage they are currently executing.
+Detailed operational runbook for `palomar-agent-template`. Agents should read only the stage they are currently executing.
 
 ---
 
@@ -11,9 +11,11 @@ Detailed operational runbook for `innov8ion/palomar-agent-template`. Agents shou
    - Search GitHub for the paper title / arXiv ID / author repository.
    - Check `google-deepmind/formal-conjectures` and `https://data.palomar-registry.org/recent.json` (or `https://data.palomar-registry.org/api/v1/results?q=...`).
    - Confirm the result is not already formalized or registered.
-3. **Human Gate 1:** Confirm the exact theorem(s) to formalize and initialize the repo:
+3. **Human Gate 1:** Confirm the exact theorem(s) to formalize, install the local pre-commit guard, initialize the repo, and fetch the Mathlib cache and pinned arXiv source:
    ```bash
+   ./scripts/install-git-hooks.sh
    ./scripts/init.sh <PascalCaseName>
+   lake exe cache get
    python3 scripts/fetch-arxiv.py <YYYY.NNNNNvN>   # always pin version vN!
    ```
    Keep `.arxiv/` strictly gitignored; never commit paper PDFs or LaTeX sources.
@@ -94,20 +96,22 @@ Wait until **both** `palomar-submission-preflight` (`status: pass`) and `palomar
 1. Toggle the repository **ON** at `https://zenodo.org/account/settings/github/` so GitHub installs the Zenodo webhook.
 2. Run the release script targeting the **exact Palomar-registered commit `A`**:
    ```bash
-   ./scripts/release.sh innov8ion/<repo-name> v1.0.0 <40-char-commit-A>
+   ./scripts/release.sh <owner>/<repo> v1.0.0 <40-char-commit-A>
    ```
-   The script verifies `.zenodo.json` ↔ `CITATION.cff` consistency, checks the Zenodo webhook exists, creates release `v1.0.0` at `--target <commit-A>`, and polls for the DOI.
+   The script verifies `.zenodo.json` ↔ `CITATION.cff` consistency, checks the Zenodo webhook exists, asks for interactive confirmation, creates release `v1.0.0` at `--target <commit-A>`, and polls for the DOI.
 3. **Post-release manual steps:**
    - Edit the Zenodo record metadata (without creating a new version) to add the Palomar registry URL (`https://palomar-registry.org/...`).
    - Add the **all-versions DOI** (concept DOI) to your ORCID record manually; double-check visibility (`Everyone`), contributor role, and citation formatting.
    - Commit the Palomar ID + Zenodo DOI badges/links to `README.md` in an untagged follow-up commit `B` on `main`.
 4. **Optional Author Notification (Draft Only — Never Auto-Send):**
    - Keep `sources[].author_endorsement: not-contacted` in commit `A` if emailing after registration.
-   - Generate a respectful, zero-pressure notification draft (crediting the authors, stating exact scope and divergences, disclosing AI use and personal responsibility) from `formalization.yaml`:
+   - **Human-confirmed recipient required:** Never trust raw email regex matches from TeX source automatically. Confirm the submitter/corresponding author's address yourself — arXiv's **"view email"** link on the paper's abstract page (`https://arxiv.org/abs/<id>`) is the authoritative source for the submitter's address. (Running `draft-author-email.py` without `--to` prints unverified TeX matches with file and line numbers and stops.)
+   - Generate a respectful, zero-pressure notification draft (crediting the authors, stating exact scope, divergences, and review status, disclosing AI use and personal responsibility) from `formalization.yaml`:
      ```bash
      python3 scripts/draft-author-email.py \
        --palomar-id PALOMAR-YYYY-MM-DD-NNNNNN \
        --doi 10.5281/zenodo.XXXXXXXX \
-       --to <verified-author-email>
+       --to <confirmed-author-email>
      ```
-   - Review `/tmp/author-email.txt`, fill in the `[TODO]` specific thank-you sentence, save as a draft (e.g. `gmail mutate create-draft` — **never auto-send**), verify your From address/alias, and click Send manually.
+   - Review `.palomar/author-email.txt`, fill in any `[TODO]` lines (self-introduction and specific thank-you sentence), save it in your mail client's Drafts folder (or, if using Antigravity with the Gmail plugin, run the printed `gmail mutate create-draft` command — **never auto-send**), verify your From address/alias, and click Send manually.
+   - **After sending:** Record the send date and recipients in the repository's notes. At the next release, update `sources[].author_endorsement` from `not-contacted` to `no-response` or what the author explicitly stated. A polite reply or acknowledgement that is not an endorsement is **not** recorded as an endorsement.

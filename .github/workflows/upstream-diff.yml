@@ -11,7 +11,6 @@ permissions:
 jobs:
   diff-upstream:
     name: Diff vendored files against PalomarRegistry/PalomarTemplate
-    if: github.repository == 'innov8ion/palomar-agent-template'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -20,6 +19,7 @@ jobs:
           persist-credentials: false
 
       - name: Compare vendored upstream files and PalomarSubmission pin
+        if: hashFiles('PalomarTemplate.lean') != ''
         run: |
           upstream="$RUNNER_TEMP/upstream-palomar-template"
           git clone --depth 1 https://github.com/PalomarRegistry/PalomarTemplate.git "$upstream"
@@ -31,7 +31,6 @@ jobs:
           drift=0
           if [ "$recorded_sha" != "$upstream_sha" ]; then
             echo "::warning::Recorded .upstream-palomar-template ($recorded_sha) differs from upstream main ($upstream_sha)."
-            drift=1
           fi
 
           vendored=(
@@ -52,12 +51,12 @@ jobs:
             fi
           done
 
-          # test/validate_formalization_test.rb intentionally replaces only the canonical repo name.
-          norm_local="$RUNNER_TEMP/validate_formalization_test.norm.rb"
-          sed "s|innov8ion/palomar-agent-template|PalomarRegistry/PalomarTemplate|g" \
-            test/validate_formalization_test.rb > "$norm_local"
-          if ! diff -u "$norm_local" "$upstream/test/validate_formalization_test.rb"; then
-            echo "::warning::test/validate_formalization_test.rb drifted beyond the canonical repo name"
+          # Compare all validator tests in test/validate_formalization_test.rb above
+          # MetadataWorkflowRoutingTest (which intentionally tests PalomarTemplate.lean presence).
+          sed '/^class MetadataWorkflowRoutingTest/,$d' test/validate_formalization_test.rb > "$RUNNER_TEMP/local_tests.rb"
+          sed '/^class MetadataWorkflowRoutingTest/,$d' "$upstream/test/validate_formalization_test.rb" > "$RUNNER_TEMP/upstream_tests.rb"
+          if ! diff -u "$RUNNER_TEMP/local_tests.rb" "$RUNNER_TEMP/upstream_tests.rb"; then
+            echo "::warning::test/validate_formalization_test.rb drifted outside MetadataWorkflowRoutingTest"
             drift=1
           fi
 

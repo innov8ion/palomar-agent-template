@@ -3,7 +3,7 @@ message: "If you use this formalization, please cite it using the metadata below
 title: "TEMPLATE: Formalization of <Paper Title> in Lean 4"
 version: "1.0.0"
 license: "Apache-2.0"
-repository-code: "TEMPLATE: https://github.com/innov8ion/<repo-name>"
+repository-code: "TEMPLATE: https://github.com/<owner>/<repo>"
 authors:
   - family-names: "TEMPLATE: Last"
     given-names: "TEMPLATE: First"

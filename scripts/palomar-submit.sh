@@ -44,6 +44,10 @@ echo "Authorization relationship: maintainer (via gh tag + secret gist fallback)
 echo
 echo "Reminder: Browser sign-in at https://submit.palomar-registry.org/ is preferred."
 echo "Confirm you ran palomar-preflight.yml with status=pass on this exact commit."
+if [ ! -t 0 ]; then
+  echo "error: palomar-submit.sh requires an interactive terminal for confirmation." >&2
+  exit 1
+fi
 read -r -p "Proceed with gh fallback intake? [y/N] " ans
 [[ "$ans" =~ ^[Yy]$ ]] || { echo "Aborted."; exit 0; }
 
@@ -77,7 +81,7 @@ PY
 echo "==> Step 1/5: POST /api/submit"
 intake=$(curl --fail-with-body -sSL -X POST "https://submit.palomar-registry.org/api/submit" \
   -H "Content-Type: application/json" \
-  -d "$payload")
+  -d "$payload") || { printf '%s\n' "$intake" >&2; exit 1; }
 
 pending_secret=$(printf '%s' "$intake" | python3 -c 'import json,sys; print(json.load(sys.stdin)["pending_secret"])')
 challenge=$(printf '%s' "$intake" | python3 -c 'import json,sys; print(json.load(sys.stdin)["challenge"])')
@@ -103,7 +107,7 @@ PY
 )
 verified=$(curl --fail-with-body -sSL -X POST "https://submit.palomar-registry.org/api/verify" \
   -H "Content-Type: application/json" \
-  -d "$verify_payload")
+  -d "$verify_payload") || { printf '%s\n' "$verified" >&2; exit 1; }
 
 mkdir -p "$root/.palomar"
 chmod 700 "$root/.palomar"

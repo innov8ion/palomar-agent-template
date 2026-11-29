@@ -232,10 +232,10 @@ class MetadataWorkflowRoutingTest < Minitest::Test
   WORKFLOW = File.read(Pathname(__dir__).parent / ".github/workflows/ci.yml")
   CONDITIONS = WORKFLOW.lines.map(&:strip).grep(/\Aif:/).freeze
 
-  def test_only_the_canonical_repository_uses_template_mode
+  def test_template_mode_switches_on_palomar_template_file
     assert_includes CONDITIONS,
-                    "if: github.repository == 'innov8ion/palomar-agent-template'"
+                    "if: hashFiles('PalomarTemplate.lean') != ''"
     assert_includes CONDITIONS,
-                    "if: github.repository != 'innov8ion/palomar-agent-template'"
+                    "if: hashFiles('PalomarTemplate.lean') == ''"
   end
 end

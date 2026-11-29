@@ -32,20 +32,20 @@ jobs:
         run: ruby test/validate_formalization_test.rb
 
       - name: Check canonical template sentinel surface (template repo only)
-        if: github.repository == 'innov8ion/palomar-agent-template'
+        if: hashFiles('PalomarTemplate.lean') != ''
         run: |
           ruby scripts/validate-formalization.rb --expect-template
           python3 scripts/validate-zenodo.py --expect-template
 
       - name: Reject retained template values (derived repositories)
-        if: github.repository != 'innov8ion/palomar-agent-template'
+        if: hashFiles('PalomarTemplate.lean') == ''
         run: |
           ruby scripts/validate-formalization.rb
           python3 scripts/validate-zenodo.py
           python3 scripts/check-audit-pin.py --require
 
       - name: Verify audit pin if present (template repo)
-        if: github.repository == 'innov8ion/palomar-agent-template'
+        if: hashFiles('PalomarTemplate.lean') != ''
         run: python3 scripts/check-audit-pin.py
 
       - name: Detect repository licence (must match Apache-2.0)
@@ -129,7 +129,7 @@ jobs:
         run: ./scripts/run-comparator.sh nanoda --skip-cache
 
       - name: Smoke-test scripts/init.sh in place (template repo only)
-        if: github.repository == 'innov8ion/palomar-agent-template'
+        if: hashFiles('PalomarTemplate.lean') != ''
         run: |
           rm -rf .lake/build
           ./scripts/init.sh SmokeTestProject
