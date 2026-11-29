@@ -66,6 +66,20 @@ jobs:
       - name: Lint against unlinked run-specific kernel claims
         run: python3 scripts/lint-claims.py
 
+      - name: Reject committed author outreach logs
+        run: |
+          if git ls-files | grep -E '(^|/)outreach\.json$'; then
+            echo "FAIL: outreach.json must never be tracked in git." >&2
+            exit 1
+          fi
+
+      - name: Enforce read-only Palomar scripts
+        run: |
+          if grep -Ein '(^|[^A-Za-z_])(POST|PUT|PATCH|DELETE)([^A-Za-z_]|$)|method *=|data *=|/register|/withdraw|/session' scripts/palomar-monitor.py scripts/check-prior-work.py; then
+            echo "FAIL: read-only Palomar scripts must not contain mutating HTTP or registration tokens." >&2
+            exit 1
+          fi
+
       - name: Check README links to Palomar submission form
         run: |
           python3 - <<'PY'

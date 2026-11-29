@@ -7,8 +7,11 @@ third-party Python dependencies), `CITATION.cff`, and optional `.arxiv/*/metadat
 Writes ONLY a local draft file (default: .palomar/author-email.txt). NEVER sends email.
 Always requires an explicit human-confirmed `--to` address.
 """
+from __future__ import annotations
+
 import argparse
 import json
+import os
 import pathlib
 import re
 import shlex
@@ -123,6 +126,44 @@ def print_unverified_candidates(root: pathlib.Path) -> None:
     )
 
 
+def load_do_not_contact() -> list[str]:
+    env_path = os.environ.get("PALOMAR_DO_NOT_CONTACT", "").strip()
+    path = pathlib.Path(env_path).expanduser() if env_path else pathlib.Path.home() / ".config" / "palomar" / "do-not-contact.txt"
+    if not path.is_file():
+        return []
+    entries: list[str] = []
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        cleaned = raw_line.split("#", 1)[0].strip().lower()
+        if cleaned:
+            entries.append(cleaned)
+    return entries
+
+
+def matches_do_not_contact(addr: str, dnc_entries: list[str]) -> str | None:
+    low = addr.strip().lower()
+    host = low.rsplit("@", 1)[1] if "@" in low else ""
+    for entry in dnc_entries:
+        if entry.startswith("@"):
+            blocked_domain = entry[1:]
+            if host and (host == blocked_domain or host.endswith("." + blocked_domain)):
+                return entry
+        elif low == entry:
+            return entry
+    return None
+
+
+def has_outreach_record(root: pathlib.Path, source_id: str) -> bool:
+    path = root / ".palomar" / "outreach.json"
+    if not path.is_file():
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"could not parse {path}: {exc}") from exc
+    records = data if isinstance(data, list) else ([data] if isinstance(data, dict) else [])
+    return any(isinstance(r, dict) and r.get("source_id") == source_id for r in records)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Draft a respectful author notification email (never sends).")
     parser.add_argument("--to", default="", help="Human-confirmed recipient email address (required)")
@@ -154,6 +195,13 @@ def main() -> int:
         return 2
     recipient_email = ", ".join(recipients)
     recipient_cli = ",".join(recipients)
+
+    dnc_entries = load_do_not_contact()
+    for addr in recipients:
+        matched = matches_do_not_contact(addr, dnc_entries)
+        if matched is not None:
+            print(f"error: refused recipient {addr!r} (matches do-not-contact entry {matched!r}).", file=sys.stderr)
+            return 1
 
     doi_arg = args.doi.strip()
     if doi_arg and not DOI_RE.match(doi_arg):
@@ -221,6 +269,19 @@ def main() -> int:
         print("error: primary source has no title in formalization.yaml", file=sys.stderr)
         return 1
     source_id_fmt = format_source_id(str(primary.get("id", "")))
+    if source_id_fmt:
+        try:
+            already_sent = has_outreach_record(root, source_id_fmt)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if already_sent:
+            print(
+                f"error: .palomar/outreach.json already has a record for {source_id_fmt} "
+                "(policy: one email per paper, no follow-up nudges).",
+                file=sys.stderr,
+            )
+            return 1
     id_suffix = f" ({source_id_fmt})" if source_id_fmt else ""
 
     source_authors = [fmt_person(a)[0] for a in (primary.get("authors") or []) if fmt_person(a)[0]]
@@ -326,6 +387,12 @@ I am not asking for anything, and no reply is needed. [TODO: add one specific th
         f"  gmail mutate create-draft --to {shlex.quote(recipient_cli)} "
         f"--subject {shlex.quote(subject)} --body-file {shlex.quote(str(out_path))}"
     )
+    sent_parts = ["python3", "scripts/author-contact.py", "sent", "--to", shlex.quote(recipient_cli)]
+    if palomar_id:
+        sent_parts.extend(["--palomar-id", shlex.quote(palomar_id)])
+    print()
+    print("After you have actually sent the email, record it locally (gitignored):")
+    print(f"  {' '.join(sent_parts)}")
     return 0
 
 

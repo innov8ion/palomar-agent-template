@@ -8,8 +8,7 @@ Detailed operational runbook for `palomar-agent-template`. Agents should read on
 
 1. Identify a compelling, self-contained mathematical result from a recent arXiv paper (bounds, convergence, impossibility, structural theorem) whose core mathematical objects exist in Mathlib.
 2. **Prior-formalization check (mandatory):**
-   - Search GitHub for the paper title / arXiv ID / author repository.
-   - Check `google-deepmind/formal-conjectures` and `https://data.palomar-registry.org/recent.json` (or `https://data.palomar-registry.org/api/v1/results?q=...`).
+   - Run `python3 scripts/check-prior-work.py <arXiv-id> [title words...]` to query Palomar's public registry, then run the printed `gh search repos` and `google-deepmind/formal-conjectures` searches.
    - Confirm the result is not already formalized or registered.
 3. **Human Gate 1:** Confirm the exact theorem(s) to formalize, install the local pre-commit guard, initialize the repo, and fetch the Mathlib cache and pinned arXiv source:
    ```bash
@@ -114,4 +113,14 @@ Wait until **both** `palomar-submission-preflight` (`status: pass`) and `palomar
        --to <confirmed-author-email>
      ```
    - Review `.palomar/author-email.txt`, fill in any `[TODO]` lines (self-introduction and specific thank-you sentence), save it in your mail client's Drafts folder (or, if using Antigravity with the Gmail plugin, run the printed `gmail mutate create-draft` command — **never auto-send**), verify your From address/alias, and click Send manually.
-   - **After sending:** Record the send date and recipients in the repository's notes. At the next release, update `sources[].author_endorsement` from `not-contacted` to `no-response` or what the author explicitly stated. A polite reply or acknowledgement that is not an endorsement is **not** recorded as an endorsement.
+   - **After sending:** Record outreach locally in `.palomar/outreach.json` (gitignored) and check/update outcomes with:
+     ```bash
+     python3 scripts/author-contact.py sent --to <confirmed-author-email> --release v1.0.0 --palomar-id PALOMAR-YYYY-MM-DD-NNNNNN
+     python3 scripts/author-contact.py outcome --status <acknowledged|correction-requested|endorsed|declined|bounced>
+     python3 scripts/author-contact.py status
+     ```
+   - **Outreach rules:**
+     - One email per paper and no follow-up nudges.
+     - Replies stay in your mailbox (never store reply text or author addresses in tracked repository files).
+     - Quote an author only with written permission.
+     - Never cut a release only to change `author_endorsement`; update `sources[].author_endorsement` on the next real release using the value suggested by `author-contact.py status` (and only record `endorsed` with explicit written confirmation).

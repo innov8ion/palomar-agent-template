@@ -27,7 +27,11 @@ Before running the local checks and release tooling, make sure you have:
    lake exe cache get
    ```
    *(Note: once `init.sh` removes `PalomarTemplate.lean`, CI switches from template mode to derived-repository mode. The metadata CI job stays red until all `TEMPLATE:` placeholders in `formalization.yaml`, `.zenodo.json`, and `CITATION.cff` are replaced and `.audit-pin` is recorded in step 5.)*
-3. Check for prior formalizations before writing code (GitHub, the paper's repo, `formal-conjectures`, and Palomar's `recent.json`).
+3. Check for prior formalizations before writing code:
+   ```bash
+   python3 scripts/check-prior-work.py 2601.12345v1 "paper title keywords"
+   ```
+   and run the printed GitHub and `formal-conjectures` searches.
 4. Fetch the pinned arXiv version's LaTeX source into `.arxiv/` (gitignored):
    ```bash
    python3 scripts/fetch-arxiv.py 2601.12345v1

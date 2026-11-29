@@ -43,7 +43,7 @@ tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/palomar-release.XXXXXX")
 trap 'rm -rf "$tmpdir"' EXIT
 
 echo "==> Extracting metadata files from exact commit $target_sha"
-git archive "$target_sha" .zenodo.json CITATION.cff scripts/validate-zenodo.py | tar -x -C "$tmpdir"
+git archive "$target_sha" .zenodo.json CITATION.cff formalization.yaml scripts/validate-zenodo.py | tar -x -C "$tmpdir"
 
 echo "==> Validating .zenodo.json and CITATION.cff from commit $target_sha against $tag"
 python3 "$tmpdir/scripts/validate-zenodo.py" --tag "$tag"
@@ -74,6 +74,10 @@ if ! printf '%s' "$hooks" | python3 -c 'import json,sys; hs=json.load(sys.stdin)
   exit 1
 fi
 echo "PASS: active Zenodo webhook confirmed."
+
+if [ -f "$root/.palomar/outreach.json" ] && [ -f "$tmpdir/formalization.yaml" ]; then
+  python3 "$root/scripts/author-contact.py" status --check-yaml "$tmpdir/formalization.yaml" || true
+fi
 
 if [ ! -t 0 ]; then
   echo "error: release.sh requires an interactive terminal for release confirmation." >&2
