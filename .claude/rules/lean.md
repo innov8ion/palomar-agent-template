@@ -1,0 +1,15 @@
+---
+paths:
+  - "**/*.lean"
+---
+
+# Lean 4 & Palomar Module Rules
+
+- Every `.lean` file in the repository MUST begin with `module`. Module doc comments (`/-! ... -/`) go **after** `module`.
+- Keep every `.lean` file well below 10,000 physical lines; keep `Challenge.lean` under 300 lines / 32 KiB (hard limit: 1,000 lines / 100 KiB).
+- Use `public import` and `public section` for exported interfaces, and `@[expose]` on public definitions whose bodies clients or Comparator must unfold.
+- Put ALL custom definitions restated in `Challenge.lean` into `<Name>/Defs.lean` in the **exact same declaration order** as `Challenge.lean`. Put proofs only in `Basic.lean` and `Lemmas/*.lean`.
+- Never use `sorry` (except deliberate placeholders in `Challenge.lean`), `axiom`, or `native_decide` (`Lean.ofReduceBool`). Ordinary `decide` is fine.
+- State conditional hypotheses explicitly per theorem (or bundled typeclass), never via `axiom` or section `variable`s.
+- Never create scratch `.lean` files inside the repository (even if gitignored, `scripts/check-lean-sources.py` walks the working tree). Use `lake env lean --stdin` for quick `#check` / `exact?` probes.
+- Verify completion via `./scripts/check-lemma.sh <Module> <Decl...>` — never rely on `lake env lean` exit code alone.

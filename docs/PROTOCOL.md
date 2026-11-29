@@ -1,0 +1,103 @@
+# 6-Stage Formalization & Publishing Protocol
+
+Detailed operational runbook for `innov8ion/palomar-agent-template`. Agents should read only the stage they are currently executing.
+
+---
+
+## Stage 1 — Paper Selection & Prior-Work Check (Human Gate 1)
+
+1. Identify a compelling, self-contained mathematical result from a recent arXiv paper (bounds, convergence, impossibility, structural theorem) whose core mathematical objects exist in Mathlib.
+2. **Prior-formalization check (mandatory):**
+   - Search GitHub for the paper title / arXiv ID / author repository.
+   - Check `google-deepmind/formal-conjectures` and `https://data.palomar-registry.org/recent.json` (or `https://data.palomar-registry.org/api/v1/results?q=...`).
+   - Confirm the result is not already formalized or registered.
+3. **Human Gate 1:** Confirm the exact theorem(s) to formalize and initialize the repo:
+   ```bash
+   ./scripts/init.sh <PascalCaseName>
+   python3 scripts/fetch-arxiv.py <YYYY.NNNNNvN>   # always pin version vN!
+   ```
+   Keep `.arxiv/` strictly gitignored; never commit paper PDFs or LaTeX sources.
+
+---
+
+## Stage 2 — Statement Authoring & Cross-Family Audit
+
+1. **Mathlib Scout:** Use `lake env lean --stdin` (`#check`, `exact?`, `#print`) to locate canonical Mathlib definitions. Avoid inventing custom definitions in `Challenge.lean` when Mathlib already defines the concept.
+2. **Author `Challenge.lean` + `<Name>/Defs.lean` + `formalization.yaml`:**
+   - Keep `Challenge.lean` under **300 lines / 32 KiB** (Palomar hard limit: 1,000 lines / 100 KiB), starting with `module`, importing **only** Lean core / allowlisted Mathlib / Tau Ceti / CSLib.
+   - Place every custom definition needed by `Challenge.lean` in `<Name>/Defs.lean` in the **exact same declaration order** as `Challenge.lean`.
+   - State conditional hypotheses explicitly per theorem (or bundled typeclass), never via `axiom` or section `variable`s.
+   - Write a hypothesis-satisfiability sanity theorem in `<Name>/Basic.lean` proving the hypotheses are non-vacuous.
+   - Fill `formalization.yaml` completely (pinned arXiv version URL in `sources`, honest `automation`, `fidelity.divergences`, `status.scope`, valid bare ORCID if provided).
+3. **Cross-Family Statement Audit:**
+   - Have a **different model family** (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok) run the `statement-auditor` role (read-only), passing the **explicit `.tex` file paths** printed by `scripts/fetch-arxiv.py` (since `Grep`/`Glob` skip hidden gitignored `.arxiv/`, whereas `Read` works on explicit paths).
+   - Auditor compares `Challenge.lean` + `<Name>/Defs.lean` + `comparator.json` + `formalization.yaml` line-by-line against those `.tex` files, checking for: vacuous hypotheses, weakened domains (`Fin n` vs Banach/Hilbert), hidden `Nat` truncation/subtraction, missing regularity assumptions, or fidelity gaps.
+   - Once the auditor returns `PASS`, the Orchestrator records the audit summary in `formalization.yaml` (`review.notes`, `fidelity.divergences`) and pins `Challenge.lean` + `comparator.json`:
+     ```bash
+     python3 scripts/check-audit-pin.py --record --auditor "<auditor model/person>"
+     ```
+
+---
+
+## Stage 3 — Proof Mini-Swarm
+
+1. **Interface Freeze:** Orchestrator builds a compiling skeleton (`<Name>/Defs.lean`, `<Name>/Basic.lean`, `<Name>/Lemmas/*.lean`, `Solution.lean`) with `sorry`d proofs and runs `./scripts/check-statements.sh` to confirm `Challenge` and `Solution` elaborated types match identically. Do **not** modify `Defs.lean` during fan-out.
+2. **Skeptic Gate:** Run `computational-skeptic` (Python `fractions` exact arithmetic in `/tmp`) on non-trivial intermediate claims — including the paper's own intermediate lemmas — to catch typos, missing constants, or false steps before formalizing.
+3. **Per-Lemma Fan-Out (Tier 2):**
+   - Orchestrator initializes `.swarm/BOARD.md` (gitignored) with `OPEN` lemmas.
+   - Each `lean-prover` owns exactly one `<Name>/Lemmas/<lemma>.lean` file in the shared checkout (no worktrees).
+   - For heavy modules that risk 16 GB RAM OOM on CI if built in parallel, chain imports so Lake builds them sequentially.
+   - When a prover finishes, the **Orchestrator** runs `./scripts/check-lemma.sh <Name>.Lemmas.<lemma> <Decl...>` and updates `.swarm/BOARD.md` to `DONE` only on exit 0.
+   - On timeout/budget exhaustion, the prover reports the exact Lean goal state and obstruction; the Orchestrator records `DEAD END` in `.swarm/BOARD.md` and splits or pivots.
+
+---
+
+## Stage 4 — Local Verification & CI Preflight
+
+Run every local check before pushing commit `A`:
+```bash
+python3 scripts/check-lean-sources.py
+ruby scripts/validate-formalization.rb
+python3 scripts/validate-zenodo.py
+python3 scripts/check-audit-pin.py --require
+python3 scripts/lint-claims.py
+./scripts/bump-palomar-submission.sh --check
+./scripts/check-toolchain-sync.sh
+./scripts/check-lemma.sh Solution
+./scripts/check-statements.sh
+./scripts/kernels-local.sh
+```
+
+Push commit `A` to `main`, confirm `CI` (`ci.yml`) is green (including required NanoDa and advisory `con-ron`), then manually dispatch `.github/workflows/palomar-preflight.yml` with:
+- `commit`: exact 40-char SHA of commit `A`,
+- `request_id`: 12 lowercase hex characters (e.g. `a1b2c3d4e5f6`).
+
+Wait until **both** `palomar-submission-preflight` (`status: pass`) and `palomar-render-preflight` succeed.
+
+---
+
+## Stage 5 — Palomar Submission & Review (Human Gates 2 & 3)
+
+1. **Human Gate 2 (Primary route — browser sign-in):** Submit commit `A` at `https://submit.palomar-registry.org/` with GitHub sign-in. Save the status page link (Palomar does not send emails).
+   - *(Fallback only, if browser sign-in is unavailable)*: run `./scripts/palomar-submit.sh <owner/repo> <commit-A>` after explicit user confirmation.
+2. Monitor verification and editorial review (read-only):
+   ```bash
+   python3 scripts/palomar-monitor.py --review
+   ```
+3. If Palomar requests changes, fix them on a new commit (re-auditing and updating `.audit-pin` if `Challenge.lean` changed), re-run preflight, and submit the new SHA.
+4. **Human Gate 3 (Permanent Registration):** Inspect the private review; when satisfied, click **Register** on your Palomar status page. Record the issued `PALOMAR-YYYY-MM-DD-NNNNNN v1` ID.
+
+---
+
+## Stage 6 — Zenodo Release & Manual ORCID Entry
+
+1. Toggle the repository **ON** at `https://zenodo.org/account/settings/github/` so GitHub installs the Zenodo webhook.
+2. Run the release script targeting the **exact Palomar-registered commit `A`**:
+   ```bash
+   ./scripts/release.sh innov8ion/<repo-name> v1.0.0 <40-char-commit-A>
+   ```
+   The script verifies `.zenodo.json` ↔ `CITATION.cff` consistency, checks the Zenodo webhook exists, creates release `v1.0.0` at `--target <commit-A>`, and polls for the DOI.
+3. **Post-release manual steps:**
+   - Edit the Zenodo record metadata (without creating a new version) to add the Palomar registry URL (`https://palomar-registry.org/...`).
+   - Add the **all-versions DOI** (concept DOI) to your ORCID record manually; double-check visibility (`Everyone`), contributor role, and citation formatting.
+   - Commit the Palomar ID + Zenodo DOI badges/links to `README.md` in an untagged follow-up commit `B` on `main`.

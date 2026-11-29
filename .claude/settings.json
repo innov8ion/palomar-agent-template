@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "ask": [
+      "Edit(/Challenge.lean)",
+      "Write(/Challenge.lean)",
+      "Edit(/comparator.json)",
+      "Write(/comparator.json)",
+      "Bash(./scripts/palomar-submit.sh:*)",
+      "Bash(./scripts/release.sh:*)",
+      "Bash(gh release create:*)"
+    ]
+  }
+}

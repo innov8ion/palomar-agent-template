@@ -1,0 +1,21 @@
+---
+name: arxiv-to-palomar
+description: End-to-end Lean 4 formalization workflow from pinned arXiv LaTeX source to Palomar Registry verification and Zenodo release. Works across Antigravity, OpenAI Codex, Claude Code, Gemini CLI, Grok/GrokBot, and Cursor.
+---
+
+# arXiv-to-Palomar Formalization Skill (Cross-Harness Adapter)
+
+This is a thin Agent Skills adapter compatible with any harness supporting `.agents/skills/`.
+
+**Single source of truth:** always read and follow:
+1. `AGENTS.md` (canonical invariants, swarm protocol, and release rules)
+2. `docs/PROTOCOL.md` (detailed 6-stage runbook — read only the active stage)
+3. `.claude/agents/*.md` (portable Markdown role briefs for `statement-auditor`, `mathlib-scout`, `computational-skeptic`, and `lean-prover` — reusable verbatim in any harness)
+
+## Key Execution Rules
+
+- **Cross-family Statement Audit:** Audit `Challenge.lean` using a **different model family** than the one that drafted it (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok).
+- **Tier 1 vs. Tier 2 subagents:** For 1–3 lemmas, stay single-agent + separate-context Statement Audit. For 4+ lemmas, freeze `<Name>/Defs.lean` and the `sorry`d skeleton first, verify `./scripts/check-statements.sh`, then fan out parallel `lean-prover` subagents on disjoint `<Name>/Lemmas/*.lean` files in the single checkout (never duplicate `.lake` per prover).
+- **Authoritative DONE gate:** Always run `./scripts/check-lemma.sh <Module> <Decl...>` yourself after any worker finishes; never accept prose claims or bare `lake env lean` exit 0.
+- **No stray `.lean` files:** Probe Mathlib with `lake env lean --stdin`, and put Python `fractions` skeptic scripts in `/tmp` — never inside the git repo.
+- **Harness-agnostic pre-commit guard:** Run `./scripts/install-git-hooks.sh` once after cloning so git enforces `.audit-pin`, `check-lean-sources.py`, and `lint-claims.py` regardless of which agent harness runs `git commit`.
