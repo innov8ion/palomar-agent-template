@@ -10,7 +10,13 @@ Detailed operational runbook for `palomar-agent-template`. Agents should read on
 2. **Prior-formalization check (mandatory):**
    - Run `python3 scripts/check-prior-work.py <arXiv-id> [title words...]` to query Palomar's public registry, then run the printed `gh search repos` and `google-deepmind/formal-conjectures` searches.
    - Confirm the result is not already formalized or registered.
-3. **Human Gate 1:** Confirm the exact theorem(s) to formalize, install the local pre-commit guard, initialize the repo, and fetch the Mathlib cache and pinned arXiv source:
+3. **Computation check:** List every step of the paper's proof that rests on computation: a computer search, a SAT or ILP solver, numerical work, or a long case analysis. For each, estimate whether Lean's kernel can check it under this template's rules: proofs and ordinary `decide` only, with no `native_decide`, no `bv_decide`, no external solver and no extra axioms. Where that is doubtful, plan a time-boxed feasibility test as the first step of Stage 2.
+4. **Human Gate 1:** Give the owner one recommendation they can accept with a yes:
+   - the exact theorem(s) to formalize, and anything left as a stretch goal;
+   - any feasibility test from step 3, with its time box;
+   - the fallback if that test fails: release the claim, or a narrower result whose `formalization.yaml` (`status.scope`, `fidelity.divergences`) says plainly what it does not prove.
+
+   Never offer a version that states a result of the paper, such as the outcome of its computer search, as a hypothesis of the main theorem. Once the owner confirms, install the local pre-commit guard, initialize the repo, and fetch the Mathlib cache and pinned arXiv source (skip any of these already done):
    ```bash
    ./scripts/install-git-hooks.sh
    ./scripts/init.sh <PascalCaseName>
@@ -23,14 +29,15 @@ Detailed operational runbook for `palomar-agent-template`. Agents should read on
 
 ## Stage 2 — Statement Authoring & Cross-Family Audit
 
-1. **Mathlib Scout:** Use `lake env lean --stdin` (`#check`, `exact?`, `#print`) to locate canonical Mathlib definitions. Avoid inventing custom definitions in `Challenge.lean` when Mathlib already defines the concept.
-2. **Author `Challenge.lean` + `<Name>/Defs.lean` + `formalization.yaml`:**
+1. **Feasibility test (if agreed at Gate 1):** Run it before writing `Challenge.lean`, within its time box, on a representative slice of the computation. Probe with `lake env lean --stdin` or a file outside the repository, never a scratch `.lean` file inside it. Report to the owner what was checked, the time and memory it took, and whether it scales to the whole proof; then follow the plan or the fallback agreed at Gate 1.
+2. **Mathlib Scout:** Use `lake env lean --stdin` (`#check`, `exact?`, `#print`) to locate canonical Mathlib definitions. Avoid inventing custom definitions in `Challenge.lean` when Mathlib already defines the concept.
+3. **Author `Challenge.lean` + `<Name>/Defs.lean` + `formalization.yaml`:**
    - Keep `Challenge.lean` under **300 lines / 32 KiB** (Palomar hard limit: 1,000 lines / 100 KiB), starting with `module`, importing **only** Lean core / allowlisted Mathlib / Tau Ceti / CSLib.
    - Place every custom definition needed by `Challenge.lean` in `<Name>/Defs.lean` in the **exact same declaration order** as `Challenge.lean`.
    - State conditional hypotheses explicitly per theorem (or bundled typeclass), never via `axiom` or section `variable`s.
    - Write a hypothesis-satisfiability sanity theorem in `<Name>/Basic.lean` proving the hypotheses are non-vacuous.
    - Fill `formalization.yaml` completely (pinned arXiv version URL in `sources`, honest `automation`, `fidelity.divergences`, `status.scope`, valid bare ORCID if provided).
-3. **Cross-Family Statement Audit:**
+4. **Cross-Family Statement Audit:**
    - Have a **different model family** (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok) run the `statement-auditor` role (read-only), passing the **explicit `.tex` file paths** printed by `scripts/fetch-arxiv.py` (since `Grep`/`Glob` skip hidden gitignored `.arxiv/`, whereas `Read` works on explicit paths).
    - Auditor compares `Challenge.lean` + `<Name>/Defs.lean` + `comparator.json` + `formalization.yaml` line-by-line against those `.tex` files, checking for: vacuous hypotheses, weakened domains (`Fin n` vs Banach/Hilbert), hidden `Nat` truncation/subtraction, missing regularity assumptions, or fidelity gaps.
    - Once the auditor returns `PASS`, the Orchestrator records the audit summary in `formalization.yaml` (`review.notes`, `fidelity.divergences`) and pins `Challenge.lean` + `comparator.json`:

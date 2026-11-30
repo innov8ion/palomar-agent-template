@@ -22,6 +22,7 @@ Binding Palomar requirements live upstream — always defer to them and to the v
 5. **Toolchain parity:** `lean-toolchain` must match `.lake/packages/mathlib/lean-toolchain` exactly (`./scripts/check-toolchain-sync.sh`).
 6. **No unlinked run-specific kernel claims:** Never claim a specific run passed external kernels in `README.md`, `docs/`, or Lean comments unless linked to an explicit GitHub Actions run URL, and never put one-run kernel results in `formalization.yaml`, `.zenodo.json`, or `CITATION.cff` (`python3 scripts/lint-claims.py`).
 7. **Authoritative `DONE` gate:** Never treat `lake env lean` exit 0 as proof of completion (it reads stale `.olean`s and allows `sorry`). A module/lemma is `DONE` ONLY when the Orchestrator runs `./scripts/check-lemma.sh <Module> <Decl...>` and it passes (`lake build` + zero `sorry` warnings + `#print axioms` restricted to `propext`, `Classical.choice`, `Quot.sound`).
+8. **No unproved results as hypotheses:** Never state a result the paper proves, in particular one established by computation, as a hypothesis of the main theorem. If part of the paper is out of reach, narrow the claim and say so in `status.scope` and `fidelity.divergences`.
 
 ## Swarm Coordination Protocol
 
@@ -30,7 +31,7 @@ Right-size parallelism to the theorem:
 - **Tier 2 (4–10+ lemmas):** Orchestrator + `Mathlib Scout` + `Computational Skeptic` + 2–3 parallel `Lean Prover` workers.
 
 Five mandatory rules:
-1. **Gate 1 — Prior-work check:** Before writing Lean, check GitHub, the paper's own repo, `formal-conjectures`, and Palomar's `recent.json` so we do not duplicate an existing formalization.
+1. **Gate 1 — Prior-work and computation check:** Before writing Lean, check GitHub, the paper's own repo, `formal-conjectures`, and Palomar's `recent.json` so we do not duplicate an existing formalization. Flag any proof step that rests on computation the kernel may not be able to check, and give the owner one recommendation with a fallback (`docs/PROTOCOL.md`, Stage 1).
 2. **Cross-family Statement Audit:** Prefer cross-model auditing using two **different model families** (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok). The auditor is **read-only** and returns its report; the Orchestrator records it in `formalization.yaml`.
 3. **Interface freeze before fan-out:** Freeze `<Name>/Defs.lean` and the `sorry`d skeleton (`Basic.lean`, `Lemmas/*.lean`, `Solution.lean`), confirm `lake build` and `./scripts/check-statements.sh` pass, and only then fan out `Lean Prover` workers.
 4. **Skeptic-before-prover:** Test non-trivial intermediate claims — including the paper's own intermediate inequalities — using Python exact arithmetic (`fractions`) in `/tmp` before formalizing them in Lean.

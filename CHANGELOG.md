@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 — 2026-11-30
+
+- Stage 1 adds a computation check: list proof steps that rest on computation, judge whether the kernel can check them without `native_decide` or `bv_decide`, and plan a time-boxed feasibility test where doubtful (run first in Stage 2).
+- Human Gate 1 asks for one recommendation the owner can accept with a yes, including the fallback if a feasibility test fails.
+- New invariant: never state a result the paper proves as a hypothesis of the main theorem; the statement auditor treats one as blocking. `bv_decide` joins `native_decide` in the Lean rules.
+
 ## 0.2.0 — 2026-11-29
 
 - Add local gitignored author contact record (`scripts/author-contact.py`, `.palomar/outreach.json`), do-not-contact list checks in `scripts/draft-author-email.py`, non-blocking `release.sh` endorsement warning, and CI guard against committing `outreach.json`.
