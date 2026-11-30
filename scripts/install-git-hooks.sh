@@ -6,8 +6,8 @@ set -euo pipefail
 # - Lean source requirements (`scripts/check-lean-sources.py`)
 # - No unlinked run-specific kernel claims (`scripts/lint-claims.py`)
 #
-# Works identically across Claude Code, Codex, Antigravity, Grok Build
-# (formerly Cursor), GitHub Copilot, or manual terminal commits.
+# Works identically across Claude Code, Codex, Antigravity, Grok Build, GitHub Copilot,
+# another agent, or manual terminal commits.
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
