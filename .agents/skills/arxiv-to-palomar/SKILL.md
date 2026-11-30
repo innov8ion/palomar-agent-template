@@ -1,6 +1,6 @@
 ---
 name: arxiv-to-palomar
-description: End-to-end Lean 4 formalization workflow from pinned arXiv LaTeX source to Palomar Registry verification and Zenodo release. Works across Antigravity, OpenAI Codex, Claude Code, Gemini CLI, Grok/GrokBot, and Cursor.
+description: End-to-end Lean 4 formalization workflow from pinned arXiv LaTeX source to Palomar Registry verification and Zenodo release. Works with Claude Code, Codex, Antigravity, Grok Build, GitHub Copilot, or another agent.
 ---
 
 # arXiv-to-Palomar Formalization Skill (Cross-Harness Adapter)
