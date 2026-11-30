@@ -1,6 +1,6 @@
 # Agent Instructions (`palomar-agent-template`)
 
-Canonical rules for **any** coding agent harness (Claude Code, Codex, Gemini CLI or Antigravity, Grok Build, Cursor, GitHub Copilot, OpenCode, etc.). For the full 6-stage runbook and checklists, read `docs/PROTOCOL.md` on demand (do not preload it at session start).
+Canonical rules for **any** coding agent harness (Claude Code, Codex, Gemini CLI or Antigravity, Grok Build (formerly Cursor), GitHub Copilot, OpenCode, etc.). For the full 6-stage runbook and checklists, read `docs/PROTOCOL.md` on demand (do not preload it at session start).
 
 - **Portable role briefs:** Any harness spawning subagents should reuse the plain-Markdown role prompts in `.claude/agents/` (`statement-auditor.md`, `mathlib-scout.md`, `computational-skeptic.md`, `lean-prover.md`).
 - **Cross-harness local guard:** Run `./scripts/install-git-hooks.sh` once after cloning so Git enforces `.audit-pin`, Lean module headers, and claim linting regardless of which harness commits.

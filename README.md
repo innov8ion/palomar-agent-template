@@ -1,6 +1,6 @@
 # palomar-agent-template
 
-A harness-agnostic (**Claude Code**, **Codex**, **Gemini CLI or Antigravity**, **Grok Build**, **Cursor**, **GitHub Copilot**, etc.) GitHub Template Repository for formalizing mathematical and ML/AI theorems from arXiv in **Lean 4**, verifying them for the **[Palomar Registry](https://palomar-registry.org/)**, and archiving releases on **Zenodo** (with DOI and ORCID citation metadata).
+A harness-agnostic (**Claude Code**, **Codex**, **Gemini CLI or Antigravity**, **Grok Build** (formerly Cursor), **GitHub Copilot**, etc.) GitHub Template Repository for formalizing mathematical and ML/AI theorems from arXiv in **Lean 4**, verifying them for the **[Palomar Registry](https://palomar-registry.org/)**, and archiving releases on **Zenodo** (with DOI and ORCID citation metadata).
 
 Built directly on upstream [`PalomarRegistry/PalomarTemplate`](https://github.com/PalomarRegistry/PalomarTemplate) with vendored verification scripts, cross-harness orchestration adapters (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.agents/skills/`, `.claude/`), macOS-compatible local checks, and release tooling.
 
