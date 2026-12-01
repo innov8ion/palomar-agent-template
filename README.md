@@ -38,7 +38,7 @@ Most people point an agent at this repository and let it follow `AGENTS.md` and 
    *(Once `init.sh` removes `PalomarTemplate.lean`, CI switches from template mode to derived-repository mode. The metadata job stays red until every `TEMPLATE:` placeholder in `formalization.yaml`, `.zenodo.json` and `CITATION.cff` is replaced and `.audit-pin` is recorded in step 5.)*
 5. Write the statement and its metadata: `Challenge.lean`, `MyTheoremName/Defs.lean` (every definition the Challenge restates, in the same order), a non-vacuity theorem in `MyTheoremName/Basic.lean`, `comparator.json`, `formalization.yaml`, `CITATION.cff` and `.zenodo.json`. Then have the statement audited independently: a fresh context, read-only, on a different model from the one that wrote it. A different model family is an optional further check. Record the audit pin:
    ```bash
-   python3 scripts/check-audit-pin.py --record --auditor "<the model or person that audited>"
+   python3 scripts/check-audit-pin.py --record --auditor "<the model or person that audited>" --drafter "<the model or person that wrote the statement>"
    ```
 6. Prove the theorem across `MyTheoremName/Basic.lean`, `MyTheoremName/Lemmas/*.lean` and `Solution.lean`. A lemma is done when `./scripts/check-lemma.sh <Module> <Decl...>` passes for it. Scripts that generate data a proof relies on go in `tools/`.
 7. Run the full local verification suite before pushing:
@@ -65,7 +65,7 @@ Most people point an agent at this repository and let it follow `AGENTS.md` and 
 
 ## Keeping the guidance current
 
-The rules in `AGENTS.md` and `docs/PROTOCOL.md` improve after a repository is created. `./scripts/update-guidance.sh` refreshes them from the template's latest version tag. It changes guidance files only, commits them on their own, and stops for your approval when an update changes the invariants, how updates are run, the submission and release rules, or the statement auditor's instructions, or when it would overwrite guidance you edited. `.template-version` records which version a repository has, and `CHANGELOG.md` says what changed.
+The rules in `AGENTS.md` and `docs/PROTOCOL.md` improve after a repository is created. `./scripts/update-guidance.sh` refreshes them from the template's latest version tag. It changes guidance files only, commits them on their own, and stops for your approval when an update changes the invariants, how updates are run, the submission and release rules, or the statement auditor's instructions, or when it would overwrite guidance you edited or bring back guidance you deleted. `.template-version` records which version a repository has, and `CHANGELOG.md` says what changed.
 
 ## Documentation
 

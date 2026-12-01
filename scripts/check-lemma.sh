@@ -26,17 +26,35 @@ usage() {
 build_only=0
 args=()
 for a in "$@"; do
-  if [ "$a" = "--build-only" ]; then build_only=1; else args+=("$a"); fi
+  case "$a" in
+    --build-only) build_only=1 ;;
+    -*) echo "error: unknown option $a" >&2; usage ;;
+    *) args+=("$a") ;;
+  esac
 done
 [ ${#args[@]} -ge 1 ] || usage
 module="${args[0]}"
 decls=("${args[@]:1}")
 
+if [ "$build_only" -eq 1 ] && [ ${#decls[@]} -gt 0 ]; then
+  echo "error: --build-only takes a module and nothing else. To check ${decls[*]}, leave --build-only out." >&2
+  exit 2
+fi
+
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
-if [ "$build_only" -eq 0 ] && [ ${#decls[@]} -eq 0 ] && [ "$module" = "Solution" ] && [ -f "comparator.json" ]; then
-  if ! names=$(python3 -c 'import json; d = json.load(open("comparator.json")); print("\n".join(d.get("theorem_names", [])))' 2>&1); then
+if [ "$build_only" -eq 0 ] && [ ${#decls[@]} -eq 0 ] && [ "$module" = "Solution" ]; then
+  if [ ! -f comparator.json ]; then
+    echo "FAIL: comparator.json is missing, so there are no theorem names to check for Solution." >&2
+    exit 1
+  fi
+  if ! names=$(python3 -c '
+import json, sys
+names = json.load(open("comparator.json")).get("theorem_names", [])
+if not isinstance(names, list) or not all(isinstance(n, str) and n.strip() for n in names):
+    sys.exit("theorem_names must be a list of names")
+print("\n".join(names))' 2>&1); then
     echo "FAIL: could not read theorem_names from comparator.json: $names" >&2
     exit 1
   fi

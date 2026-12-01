@@ -25,7 +25,7 @@ Compare `Challenge.lean`, `<Name>/Defs.lean`, `<Name>/Basic.lean`, `comparator.j
 ## Output Format
 
 Return:
-- **Auditor model:** the model you are running on, as your harness reports it, or "not reported". The caller compares this with the model that drafted the statement.
+- **Auditor model:** the model you are running on, as your harness reports it, or "not reported". Never guess it from memory: write "not reported" unless your harness states it. The caller compares this with the model that drafted the statement.
 - **Verdict:** `PASS` or `FAIL`
 - **Blocking Fidelity Issues** (with exact file:line and LaTeX quote)
 - **Divergences to Record in `formalization.yaml`**

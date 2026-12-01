@@ -82,11 +82,12 @@ else
     echo "No template is recorded for this repository (it is the template itself, or a fork). Nothing to do."
     exit 0
   fi
-  case "$template" in
-    */*/*|/*|*/|*[!A-Za-z0-9._/-]*) echo "error: --template must look like OWNER/NAME" >&2; exit 1 ;;
-    */*) ;;
-    *) echo "error: --template must look like OWNER/NAME" >&2; exit 1 ;;
-  esac
+  # OWNER/NAME only: no extra slashes, no "." or ".." segments, nothing a URL could misread.
+  if ! [[ "$template" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+$ ]] \
+     || [[ "$template" == */. || "$template" == */.. || "$template" == *..* ]]; then
+    echo "error: the template must look like OWNER/NAME (got: $template)" >&2
+    exit 1
+  fi
   url="https://github.com/$template"
   if [ -z "$tag" ]; then
     if ! refs=$(git ls-remote --tags --refs "$url" 'v*' 2>"$tmp/git.err"); then
