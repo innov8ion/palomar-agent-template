@@ -63,7 +63,7 @@ Table last checked 2026-11-30. Model names age: when your harness lists newer mo
 
 ---
 
-## Stage 2 — Statement Authoring & Cross-Family Audit
+## Stage 2 — Statement Authoring & Independent Audit
 
 **Model tier: strongest.** Nothing checks a statement except the audit.
 
@@ -87,13 +87,13 @@ Table last checked 2026-11-30. Model names age: when your harness lists newer mo
      - `.zenodo.json`, in `creators`: `"name": "<Family name>, <Given names>"`, the ORCID as the bare number, `"orcid": "0000-0000-0000-0000"`, and `"affiliation"`.
 
      Delete the `orcid` or `affiliation` line where the owner gave none; never leave a placeholder or invent a value. Splitting a name into given and family names is a guess, so before writing, show the owner the exact lines for all three files and ask "Is this correct?". `python3 scripts/validate-zenodo.py` checks the ORCID's form and check digit.
-4. **Cross-Family Statement Audit:**
-   - Have a **different model family** (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok) run the `statement-auditor` role (read-only), passing the **explicit `.tex` file paths** printed by `scripts/fetch-arxiv.py` (since `Grep`/`Glob` skip hidden gitignored `.arxiv/`, whereas `Read` works on explicit paths).
-   - **Hand-off to the owner.** The owner runs the auditor in another agent, so give them everything ready to paste; never ask them to assemble it:
-     - Write the auditor's prompt to `.swarm/audit-prompt.md` (gitignored) and also show it in full. It gives the repository's absolute path to open as the workspace; tells the auditor to read and follow `.claude/agents/statement-auditor.md`, edit nothing and run nothing that writes; lists the absolute paths of `Challenge.lean`, `<Name>/Defs.lean`, `comparator.json`, `formalization.yaml`, `CITATION.cff`, `.zenodo.json` and every `.tex` file; and asks for the verdict in that role's output format. The audit needs no network access.
-     - Name your own model family, and which agents count as different: Gemini (Antigravity, Gemini CLI), OpenAI (Codex), Grok (Grok Build), Claude (Claude Code); GitHub Copilot counts only with a model from a different family.
-     - Say how to bring the result back: paste the auditor's whole reply into this conversation. If the owner has no agent from another family, run the role in a fresh-context subagent instead, and record it in `review.notes` as a same-family audit.
-   - On `FAIL`, fix the blocking issues, write a new prompt and hand off again; the owner only relays.
+4. **Independent Statement Audit:**
+   - Nothing checks a statement but this audit, so the auditor must be independent of the drafting: a fresh context that sees only the files and the paper's source, a specific rubric (the `statement-auditor` role, read-only), and a different model. Pass the **explicit `.tex` file paths** printed by `scripts/fetch-arxiv.py` (since `Grep`/`Glob` skip hidden gitignored `.arxiv/`, whereas `Read` works on explicit paths).
+   - Write the auditor's prompt to `.swarm/audit-prompt.md` (gitignored). It gives the repository's absolute path; tells the auditor to read and follow `.claude/agents/statement-auditor.md`, edit nothing and run nothing that writes; lists the absolute paths of `Challenge.lean`, `<Name>/Defs.lean`, `comparator.json`, `formalization.yaml`, `CITATION.cff`, `.zenodo.json` and every `.tex` file; and asks for the verdict in that role's output format. Put nothing from this conversation in it, and no opinion on the verdict.
+   - **Default: run it in your own harness, with no question to the owner.** Start the `statement-auditor` role as a subagent that receives the prompt file and nothing else, on a different model from the one that wrote the statement where the harness offers one (the strongest, or the next strongest if the statement was written on the strongest). Tell the owner in one line which model audited.
+   - **Opt-in: a different model family.** Models from one family can share blind spots, so a second family is a further check, at the owner's choice. If another family's command-line tool is installed and signed in (check with `command -v`), say so in the same line and run it only if the owner asks. It uses their plan for that tool and sends the repository's files and the paper's source to that provider. Run it read-only from the repository root and save its reply to `.swarm/audit-reply.md`. Checked on 2026-11-30, from the tool's own help: Codex, `codex exec --sandbox read-only -C "$PWD" -o .swarm/audit-reply.md - < .swarm/audit-prompt.md`. Use any other tool only if its own help shows both a single-prompt mode and a read-only mode, and never pass a flag that skips permission checks. An owner who prefers to run the audit by hand in another agent gets the prompt in full and pastes the whole reply back.
+   - Record in `review.notes` which model audited and whether it was the drafter's family or a different one.
+   - On `FAIL`, fix the blocking issues, write a new prompt and run the audit again the same way.
    - Auditor compares `Challenge.lean` + `<Name>/Defs.lean` + `comparator.json` + `formalization.yaml` line-by-line against those `.tex` files, checking for: vacuous hypotheses, weakened domains (`Fin n` vs Banach/Hilbert), hidden `Nat` truncation/subtraction, missing regularity assumptions, or fidelity gaps.
    - Once the auditor returns `PASS`, the Orchestrator records the audit summary in `formalization.yaml` (`review.notes`, `fidelity.divergences`) and pins `Challenge.lean` + `comparator.json`:
      ```bash
