@@ -43,6 +43,11 @@ Detailed operational runbook for `palomar-agent-template`. Agents should read on
    - Fill `formalization.yaml` completely (pinned arXiv version URL in `sources`, honest `automation`, `fidelity.divergences`, `status.scope`, valid bare ORCID if provided).
 4. **Cross-Family Statement Audit:**
    - Have a **different model family** (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok) run the `statement-auditor` role (read-only), passing the **explicit `.tex` file paths** printed by `scripts/fetch-arxiv.py` (since `Grep`/`Glob` skip hidden gitignored `.arxiv/`, whereas `Read` works on explicit paths).
+   - **Hand-off to the owner.** The owner runs the auditor in another agent, so give them everything ready to paste; never ask them to assemble it:
+     - Write the auditor's prompt to `.swarm/audit-prompt.md` (gitignored) and also show it in full. It gives the repository's absolute path to open as the workspace; tells the auditor to read and follow `.claude/agents/statement-auditor.md`, edit nothing and run nothing that writes; lists the absolute paths of `Challenge.lean`, `<Name>/Defs.lean`, `comparator.json`, `formalization.yaml` and every `.tex` file; and asks for the verdict in that role's output format. The audit needs no network access.
+     - Name your own model family, and which agents count as different: Gemini (Antigravity, Gemini CLI), OpenAI (Codex), Grok (Grok Build), Claude (Claude Code); GitHub Copilot counts only with a model from a different family.
+     - Say how to bring the result back: paste the auditor's whole reply into this conversation. If the owner has no agent from another family, run the role in a fresh-context subagent instead, and record it in `review.notes` as a same-family audit.
+   - On `FAIL`, fix the blocking issues, write a new prompt and hand off again; the owner only relays.
    - Auditor compares `Challenge.lean` + `<Name>/Defs.lean` + `comparator.json` + `formalization.yaml` line-by-line against those `.tex` files, checking for: vacuous hypotheses, weakened domains (`Fin n` vs Banach/Hilbert), hidden `Nat` truncation/subtraction, missing regularity assumptions, or fidelity gaps.
    - Once the auditor returns `PASS`, the Orchestrator records the audit summary in `formalization.yaml` (`review.notes`, `fidelity.divergences`) and pins `Challenge.lean` + `comparator.json`:
      ```bash

@@ -38,7 +38,7 @@ Right-size parallelism to the theorem:
 
 Five mandatory rules:
 1. **Gate 1 — Prior-work and computation check:** Before writing Lean, check GitHub, the paper's own repo, `formal-conjectures`, and Palomar's `recent.json` so we do not duplicate an existing formalization. Flag any proof step that rests on computation the kernel may not be able to check, and give the owner one recommendation with a fallback (`docs/PROTOCOL.md`, Stage 1).
-2. **Cross-family Statement Audit:** Prefer cross-model auditing using two **different model families** (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok). The auditor is **read-only** and returns its report; the Orchestrator records it in `formalization.yaml`.
+2. **Cross-family Statement Audit:** Prefer cross-model auditing using two **different model families** (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok). The auditor is **read-only** and returns its report; the Orchestrator records it in `formalization.yaml`. When the owner has to run the auditor in another agent, hand them a ready-to-paste prompt and say how to bring the reply back (`docs/PROTOCOL.md`, Stage 2).
 3. **Interface freeze before fan-out:** Freeze `<Name>/Defs.lean` and the `sorry`d skeleton (`Basic.lean`, `Lemmas/*.lean`, `Solution.lean`), confirm `lake build` and `./scripts/check-statements.sh` pass, and only then fan out `Lean Prover` workers.
 4. **Skeptic-before-prover:** Test non-trivial intermediate claims — including the paper's own intermediate inequalities — using Python exact arithmetic (`fractions`) in `/tmp` before formalizing them in Lean.
 5. **Single checkout + per-lemma ownership + `.swarm/BOARD.md`:**

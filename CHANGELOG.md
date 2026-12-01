@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 — 2026-11-30
+
+- Cross-family Statement Audit hand-off: the drafting agent writes a ready-to-paste auditor prompt to `.swarm/audit-prompt.md` (repository path, role file, every file and `.tex` path, output format), names which agents count as a different model family, and asks the owner to paste the auditor's reply back. Without another family, a fresh-context subagent runs the audit and it is recorded as same-family. The auditor role states it never writes when started from a pasted prompt.
+
 ## 0.4.0 — 2026-11-30
 
 - The Stage 2 feasibility test now times a NanoDa replay of the heaviest slice as well as Lean's kernel, and compares the estimate with CI's 60-minute build-and-verify limit. It continues on its own when the estimate uses at most half the limit, and stops for the owner only when it fails or is borderline.

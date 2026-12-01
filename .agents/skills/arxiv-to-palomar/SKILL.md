@@ -14,7 +14,7 @@ This is a thin Agent Skills adapter compatible with any harness supporting `.age
 
 ## Key Execution Rules
 
-- **Cross-family Statement Audit:** Audit `Challenge.lean` using a **different model family** than the one that drafted it (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok).
+- **Cross-family Statement Audit:** Audit `Challenge.lean` using a **different model family** than the one that drafted it (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok). Hand the owner a ready-to-paste auditor prompt (`.swarm/audit-prompt.md`) and ask them to paste the reply back.
 - **Tier 1 vs. Tier 2 subagents:** For 1–3 lemmas, stay single-agent + separate-context Statement Audit. For 4+ lemmas, freeze `<Name>/Defs.lean` and the `sorry`d skeleton first, verify `./scripts/check-statements.sh`, then fan out parallel `lean-prover` subagents on disjoint `<Name>/Lemmas/*.lean` files in the single checkout (never duplicate `.lake` per prover).
 - **Authoritative DONE gate:** Always run `./scripts/check-lemma.sh <Module> <Decl...>` yourself after any worker finishes; never accept prose claims or bare `lake env lean` exit 0.
 - **No stray `.lean` files:** Probe Mathlib with `lake env lean --stdin`, and put Python `fractions` skeptic scripts in `/tmp` — never inside the git repo.
