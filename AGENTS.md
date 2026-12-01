@@ -5,6 +5,16 @@ Canonical rules for **any** coding agent harness (Claude Code, Codex, Antigravit
 - **Portable role briefs:** Any harness spawning subagents should reuse the plain-Markdown role prompts in `.claude/agents/` (`statement-auditor.md`, `mathlib-scout.md`, `computational-skeptic.md`, `lean-prover.md`).
 - **Cross-harness local guard:** Run `./scripts/install-git-hooks.sh` once after cloning so Git enforces `.audit-pin`, Lean module headers, and claim linting regardless of which harness commits.
 
+## Template Updates (Start of Every Stage)
+
+Guidance improves after a repository is created from this template, so check for updates before starting each stage. The owner should never have to ask.
+
+1. Find the template this repository was created from: `gh repo view --json templateRepository -q '.templateRepository | "\(.owner.login)/\(.name)"'`. If that prints nothing (this is the template itself, or a fork), skip this section.
+2. Read the template's version: `gh api repos/<template>/contents/.template-version -q .content | base64 -d`. If it is not newer than the local `.template-version`, stop here.
+3. Replace these guidance files with the template's `main` versions, adding any new file under these paths and removing any the template removed: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/PROTOCOL.md`, `.claude/agents/*.md`, `.claude/rules/*.md`, `.agents/skills/*/SKILL.md`, `CHANGELOG.md`, `.template-version`. Never touch anything else: no scripts, workflows, settings, hooks, Lean files, metadata, or vendored files.
+4. If one of those files was edited in this repository after it was created (beyond earlier template updates), show the owner the difference instead of overwriting it.
+5. Commit the update on its own (`Update template guidance to <version>`), read the new `CHANGELOG.md` entries, and tell the owner in one line which rules changed. Then follow the updated guidance; if a new rule applies to work already done, say what has to be redone.
+
 ## Authoritative Upstream Policy (Never Paraphrase)
 
 Binding Palomar requirements live upstream — always defer to them and to the vendored scripts rather than memory:
@@ -35,6 +45,14 @@ Binding Palomar requirements live upstream — always defer to them and to the v
 Right-size parallelism to the theorem:
 - **Tier 1 (1–3 lemmas):** Single Orchestrator + independent `Statement Auditor`.
 - **Tier 2 (4–10+ lemmas):** Orchestrator + `Mathlib Scout` + `Computational Skeptic` + 2–3 parallel `Lean Prover` workers.
+
+Each extra agent multiplies usage, so fan out parallel provers only at Tier 2.
+
+**Model tiers (any harness).** Choose models by what checks the work. Lean's kernel checks every proof, so a weaker model on proofs costs time, never correctness; nothing but the Statement Audit checks a statement.
+- **Strongest** (the harness's most capable model): the Orchestrator, which writes the Gate 1 plan, runs the feasibility test and authors `Challenge.lean`, `<Name>/Defs.lean` and `formalization.yaml`; the Statement Auditor; and Lean Provers on hard lemmas.
+- **Standard** (the harness's default model): Lean Provers on routine lemmas, the Mathlib Scout and the Computational Skeptic.
+- Record each lemma's tier on `.swarm/BOARD.md`. A lemma that reaches `DEAD END` is retried once on the strongest model before its approach changes.
+- Each role brief in `.claude/agents/` states its tier. Claude Code reads the brief's `model:` line; in other harnesses, pick the model by tier when starting the role.
 
 Five mandatory rules:
 1. **Gate 1 — Prior-work and computation check:** Before writing Lean, check GitHub, the paper's own repo, `formal-conjectures`, and Palomar's `recent.json` so we do not duplicate an existing formalization. Flag any proof step that rests on computation the kernel may not be able to check, and give the owner one recommendation with a fallback (`docs/PROTOCOL.md`, Stage 1).

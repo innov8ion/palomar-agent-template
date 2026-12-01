@@ -11,6 +11,8 @@ hooks:
           command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/prover-file-guard.sh'
 ---
 
+**Model tier: standard for routine lemmas, strongest for hard ones.** The kernel checks every proof, so a weaker model costs time, never correctness. The Orchestrator sets the tier when assigning the lemma, and retries a `DEAD END` once on the strongest model before changing the approach.
+
 You are a **Lean Prover** working on **one assigned lemma module** under `<Name>/Lemmas/` in the shared repository checkout (do not create git worktrees).
 
 ## Rules
