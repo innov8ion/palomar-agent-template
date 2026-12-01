@@ -49,6 +49,7 @@ Table last checked 2026-11-30. Model names age: when your harness lists newer mo
 4. **Human Gate 1:** Give the owner one recommendation they can accept with a yes:
    - the exact theorem(s) to formalize, and anything left as a stretch goal;
    - what step 3 found: any feasibility test with its time box, and any cited result proposed as a hypothesis;
+   - the author identity for the metadata. If it is already on record (your harness's memory of this owner, or the citation files of an earlier formalization of theirs in the same workspace), propose that instead of asking. Otherwise propose the name from `git config user.name` and ask for an ORCID and an affiliation, both optional. Settle it here, once, so the owner is not asked again later;
    - the fallback if the plan fails. A narrower result is a fallback only if it would still meet Palomar's suitability tests on its own (PalomarPolicy `CONTRIBUTING.md`, "Decide whether the result is suitable"; read it, do not rely on memory) and its `formalization.yaml` (`status.scope`, `fidelity.divergences`) says plainly what it does not prove. A supporting lemma presented as the main theorem does not meet them; then the only fallback is to release the claim.
 
    Never offer a version that states a result the paper itself proves, such as the outcome of its computer search, as a hypothesis of the main theorem. Once the owner confirms, install the local pre-commit guard, initialize the repo, and fetch the Mathlib cache and pinned arXiv source (skip any of these already done):
@@ -79,11 +80,17 @@ Table last checked 2026-11-30. Model names age: when your harness lists newer mo
    - Place every custom definition needed by `Challenge.lean` in `<Name>/Defs.lean` in the **exact same declaration order** as `Challenge.lean`.
    - State conditional hypotheses explicitly per theorem (or bundled typeclass), never via `axiom` or section `variable`s.
    - Write a hypothesis-satisfiability sanity theorem in `<Name>/Basic.lean` proving the hypotheses are non-vacuous.
-   - Fill `formalization.yaml` completely (pinned arXiv version URL in `sources`, honest `automation`, `fidelity.divergences`, `status.scope`, valid bare ORCID if provided).
+   - Fill `formalization.yaml` completely (pinned arXiv version URL in `sources`, honest `automation`, `fidelity.divergences`, `status.scope`).
+   - **Author identity: three files, three forms.** Use the name, ORCID and affiliation agreed at Gate 1:
+     - `formalization.yaml`, in `project.authors` and `project.responsible_maintainers`: the full name as one string, `"<Given names> <Family name>"`.
+     - `CITATION.cff`: `family-names: "<Family name>"`, `given-names: "<Given names>"`, and the ORCID as a full link, `orcid: "https://orcid.org/0000-0000-0000-0000"`.
+     - `.zenodo.json`, in `creators`: `"name": "<Family name>, <Given names>"`, the ORCID as the bare number, `"orcid": "0000-0000-0000-0000"`, and `"affiliation"`.
+
+     Delete the `orcid` or `affiliation` line where the owner gave none; never leave a placeholder or invent a value. Splitting a name into given and family names is a guess, so before writing, show the owner the exact lines for all three files and ask "Is this correct?". `python3 scripts/validate-zenodo.py` checks the ORCID's form and check digit.
 4. **Cross-Family Statement Audit:**
    - Have a **different model family** (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok) run the `statement-auditor` role (read-only), passing the **explicit `.tex` file paths** printed by `scripts/fetch-arxiv.py` (since `Grep`/`Glob` skip hidden gitignored `.arxiv/`, whereas `Read` works on explicit paths).
    - **Hand-off to the owner.** The owner runs the auditor in another agent, so give them everything ready to paste; never ask them to assemble it:
-     - Write the auditor's prompt to `.swarm/audit-prompt.md` (gitignored) and also show it in full. It gives the repository's absolute path to open as the workspace; tells the auditor to read and follow `.claude/agents/statement-auditor.md`, edit nothing and run nothing that writes; lists the absolute paths of `Challenge.lean`, `<Name>/Defs.lean`, `comparator.json`, `formalization.yaml` and every `.tex` file; and asks for the verdict in that role's output format. The audit needs no network access.
+     - Write the auditor's prompt to `.swarm/audit-prompt.md` (gitignored) and also show it in full. It gives the repository's absolute path to open as the workspace; tells the auditor to read and follow `.claude/agents/statement-auditor.md`, edit nothing and run nothing that writes; lists the absolute paths of `Challenge.lean`, `<Name>/Defs.lean`, `comparator.json`, `formalization.yaml`, `CITATION.cff`, `.zenodo.json` and every `.tex` file; and asks for the verdict in that role's output format. The audit needs no network access.
      - Name your own model family, and which agents count as different: Gemini (Antigravity, Gemini CLI), OpenAI (Codex), Grok (Grok Build), Claude (Claude Code); GitHub Copilot counts only with a model from a different family.
      - Say how to bring the result back: paste the auditor's whole reply into this conversation. If the owner has no agent from another family, run the role in a fresh-context subagent instead, and record it in `review.notes` as a same-family audit.
    - On `FAIL`, fix the blocking issues, write a new prompt and hand off again; the owner only relays.

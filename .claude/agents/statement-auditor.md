@@ -20,7 +20,7 @@ Compare `Challenge.lean`, `<Name>/Defs.lean`, `comparator.json`, and `formalizat
 3. **Lean arithmetic & coercion traps:** Check for natural-number truncation (`/`), saturating subtraction (`-`), `Real.log 0 = 0`, `0 / 0 = 0`, `sInf ∅ = 0`, or `ZMod 0 = ℤ`.
 4. **Palomar statement rules:** Confirm `Challenge.lean` starts with `module`, stays concise (target ≤ 300 lines / 32 KiB), imports only Lean core / allowlisted Mathlib / Tau Ceti / CSLib, avoids section `variable`s that hide conditional hypotheses, and keeps custom definitions minimal and identical in order to `<Name>/Defs.lean`.
 5. **Computational proofs (if any):** FAIL a `Challenge.lean` that states the claim through an encoding (bitmasks, lists, custom record types) where a Mathlib notion exists, or that takes computed data as given rather than defining it. Note in the report whether the generators are committed to `tools/` with a regeneration command.
-6. **Metadata honesty:** Check `formalization.yaml` (`sources` arXiv version pin, `status.scope`, `fidelity.divergences`, no unlinked run-specific kernel claims).
+6. **Metadata honesty:** Check `formalization.yaml` (`sources` arXiv version pin, `status.scope`, `fidelity.divergences`, no unlinked run-specific kernel claims). Check that `formalization.yaml`, `CITATION.cff` and `.zenodo.json` name the same author, that an ORCID given in one appears in both `CITATION.cff` (as a full `https://orcid.org/` link) and `.zenodo.json` (as the bare number), and that no `TEMPLATE` placeholder remains in the author fields.
 
 ## Output Format
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0 — 2026-11-30
+
+- Author identity is settled once, at Gate 1 (proposed from what is already on record, else from Git; ORCID and affiliation optional), and written in the form each file needs: one string in `formalization.yaml`, family and given names with a full ORCID link in `CITATION.cff`, "Family, Given" with the bare ORCID in `.zenodo.json`. The agent shows the exact lines and asks the owner to confirm before writing; the statement auditor checks the three files agree.
+
 ## 0.8.0 — 2026-11-30
 
 - Model check at the start of each stage: every stage names the tier it needs; the agent says which harness and model it is on, asks the owner to switch only when they differ (naming the exact model and setting from a dated table), and records which model did which stage for `formalization.yaml`.
