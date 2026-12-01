@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0 — 2026-11-30
+
+- The Statement Audit runs from the drafting agent's own harness, with no step for the owner: a fresh-context, read-only subagent on a different model from the drafter's, given only the files and the paper's source. A different model family becomes an opt-in further check (Codex's read-only command is given; other tools only with a confirmed read-only mode), since it needs a second tool and sends files to another provider. `review.notes` records which model audited and whether it was the same family. "Cross-Family Statement Audit" is renamed "Independent Statement Audit".
+
 ## 0.9.0 — 2026-11-30
 
 - Author identity is settled once, at Gate 1 (proposed from what is already on record, else from Git; ORCID and affiliation optional), and written in the form each file needs: one string in `formalization.yaml`, family and given names with a full ORCID link in `CITATION.cff`, "Family, Given" with the bare ORCID in `.zenodo.json`. The agent shows the exact lines and asks the owner to confirm before writing; the statement auditor checks the three files agree.
