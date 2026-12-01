@@ -19,11 +19,15 @@ If the script is missing (the repository predates it), do the same by hand, in a
 
 ## Before Every Stage — Model Check
 
-Each stage names the model tier it needs (`AGENTS.md`, Model tiers). After the update check:
+The owner chooses the main session's model, and staying on it is always fine: Lean's kernel checks every proof and an independent audit checks the statement, so a weaker model costs attempts, not correctness. Recommend a change only when it is likely to pay for itself.
 
-1. Say which harness and model you are running on, as your harness reports them. If you cannot tell, say so.
-2. If the stage's tier differs from your model's, tell the owner in one line what the stage needs and why, and name the exact model and setting from the table below. You cannot switch yourself: ask them to switch in their harness's model picker and reply `continue`, or reply `stay`. Ask at most once per stage. After `stay`, or if they say the model is not on their plan, carry on with the best they have and do not ask again for that tier.
-3. Record a line per stage on `.swarm/BOARD.md`: stage, harness, model, setting if known, date. Before Stage 4's checks, make `automation` in `formalization.yaml` (`methods[].models`, `tool_setup`) agree with that record.
+1. **Record.** At the start of each stage, note on `.swarm/BOARD.md` the stage, harness, model (as your harness reports them; say so if you cannot tell), setting if known, and date. Before Stage 4's checks, make `automation` in `formalization.yaml` (`methods[].models`, `tool_setup`) agree with that record.
+2. **Profile and plan, once, at Gate 1.** From the foundations check, state the paper's profile: the kind of main claim (exhibit an object; rule every object out; an analytic argument), the computation (none, small, or a large search that needs certificates), and the theory Mathlib lacks. Then say in one or two lines where a stronger model would help most, or that the current model is fine throughout. A claim settled by exhibiting an object, with little computation, rarely needs more. Ruling everything out, or building new theory, has design steps that benefit.
+3. **Recommend a stronger model only on a trigger:** a design step the plan named is about to start; a lemma has reached `DEAD END` twice; or the Statement Audit returned `FAIL` on fidelity. Say it in one line, before the work it concerns and never after: what comes next, that staying is fine, that a stronger model uses more of the owner's plan, and the exact model and setting from the table below if their plan includes it. They switch in their harness's model picker and reply `continue`, or reply `stay`. You cannot switch yourself.
+4. **Say when they can switch back,** without asking: one line once only routine lemma proving or scripted checks remain.
+5. **Each trigger at most once.** After `stay`, do not raise that trigger again, and never suggest a model the owner has said their plan lacks.
+
+Helpers you start yourself (provers, scout, skeptic, auditor) are yours to assign, with no question to the owner: choose each one's model by its role brief's tier and the lemma's difficulty (`AGENTS.md`, Model tiers).
 
 | Harness | Strongest | Standard |
 |---|---|---|
@@ -36,8 +40,6 @@ Table last checked 2026-11-30. Model names age: when your harness lists newer mo
 
 ## Stage 1 — Paper Selection & Prior-Work Check (Human Gate 1)
 
-**Model tier: strongest.** The plan made here decides everything after it.
-
 1. Identify a compelling, self-contained mathematical result from a recent arXiv paper (bounds, convergence, impossibility, structural theorem) whose core mathematical objects exist in Mathlib.
 2. **Prior-formalization check (mandatory):**
    - Run `python3 scripts/check-prior-work.py <arXiv-id> [title words...]` to query Palomar's public registry, then run the printed `gh search repos` and `google-deepmind/formal-conjectures` searches.
@@ -49,6 +51,7 @@ Table last checked 2026-11-30. Model names age: when your harness lists newer mo
 4. **Human Gate 1:** Give the owner one recommendation they can accept with a yes:
    - the exact theorem(s) to formalize, and anything left as a stretch goal;
    - what step 3 found: any feasibility test with its time box, and any cited result proposed as a hypothesis;
+   - the paper's profile and the model plan that follows from it (Model Check, item 2);
    - the author identity for the metadata. If it is already on record (your harness's memory of this owner, or the citation files of an earlier formalization of theirs in the same workspace), propose that instead of asking. Otherwise propose the name from `git config user.name` and ask for an ORCID and an affiliation, both optional. Settle it here, once, so the owner is not asked again later;
    - the fallback if the plan fails. A narrower result is a fallback only if it would still meet Palomar's suitability tests on its own (PalomarPolicy `CONTRIBUTING.md`, "Decide whether the result is suitable"; read it, do not rely on memory) and its `formalization.yaml` (`status.scope`, `fidelity.divergences`) says plainly what it does not prove. A supporting lemma presented as the main theorem does not meet them; then the only fallback is to release the claim.
 
@@ -64,8 +67,6 @@ Table last checked 2026-11-30. Model names age: when your harness lists newer mo
 ---
 
 ## Stage 2 — Statement Authoring & Independent Audit
-
-**Model tier: strongest.** Nothing checks a statement except the audit.
 
 1. **Feasibility test (if agreed at Gate 1):** Run it before writing `Challenge.lean`, within its time box, on a representative slice of the computation. Probe with `lake env lean --stdin` or a file outside the repository, never a scratch `.lean` file inside it.
    - **Measure** time and peak memory for the heaviest slice in Lean's kernel **and** in NanoDa (the toolchain's `leanexport` and `nanoda_bin`, as in `scripts/kernels-local.sh`). An external kernel can be much slower on large `decide` proofs. NanoDa replays the whole export in one process and its memory grows across theorems, so splitting theorems bounds Lean's memory but not NanoDa's: measure its peak on as much of the export as exists, and say what share of the whole proof that is. If the replay needs a temporary module inside the repository, delete it before the next commit.
@@ -90,7 +91,7 @@ Table last checked 2026-11-30. Model names age: when your harness lists newer mo
 4. **Independent Statement Audit:**
    - Nothing checks a statement but this audit, so the auditor must be independent of the drafting: a fresh context that sees only the files and the paper's source, a specific rubric (the `statement-auditor` role, read-only), and a different model. Pass the **explicit `.tex` file paths** printed by `scripts/fetch-arxiv.py` (since `Grep`/`Glob` skip hidden gitignored `.arxiv/`, whereas `Read` works on explicit paths).
    - Write the auditor's prompt to `.swarm/audit-prompt.md` (gitignored). It gives the repository's absolute path; tells the auditor to read and follow `.claude/agents/statement-auditor.md`, edit nothing and run nothing that writes; lists the absolute paths of `Challenge.lean`, `<Name>/Defs.lean`, `comparator.json`, `formalization.yaml`, `CITATION.cff`, `.zenodo.json` and every `.tex` file; and asks for the verdict in that role's output format. Put nothing from this conversation in it, and no opinion on the verdict.
-   - **Default: run it in your own harness, with no question to the owner.** Start the `statement-auditor` role as a subagent that receives the prompt file and nothing else, on a different model from the one that wrote the statement where the harness offers one (the strongest, or the next strongest if the statement was written on the strongest). Tell the owner in one line which model audited.
+   - **Default: run it in your own harness, with no question to the owner.** Start the `statement-auditor` role as a subagent that receives the prompt file and nothing else, on a different model from the one that wrote the statement where the harness offers one (the strongest the owner's plan offers, or the next strongest if the statement was written on it; if the harness refuses a model, fall back to another without asking). Tell the owner in one line which model audited.
    - **Opt-in: a different model family.** Models from one family can share blind spots, so a second family is a further check, at the owner's choice. If another family's command-line tool is installed and signed in (check with `command -v`), say so in the same line and run it only if the owner asks. It uses their plan for that tool and sends the repository's files and the paper's source to that provider. Run it read-only from the repository root and save its reply to `.swarm/audit-reply.md`. Checked on 2026-11-30, from the tool's own help: Codex, `codex exec --sandbox read-only -C "$PWD" -o .swarm/audit-reply.md - < .swarm/audit-prompt.md`. Use any other tool only if its own help shows both a single-prompt mode and a read-only mode, and never pass a flag that skips permission checks. An owner who prefers to run the audit by hand in another agent gets the prompt in full and pastes the whole reply back.
    - Record in `review.notes` which model audited and whether it was the drafter's family or a different one.
    - On `FAIL`, fix the blocking issues, write a new prompt and run the audit again the same way.
@@ -104,7 +105,7 @@ Table last checked 2026-11-30. Model names age: when your harness lists newer mo
 
 ## Stage 3 — Proof Mini-Swarm
 
-**Model tier: strongest** for the interface freeze, the skeptic gate, reductions that need a soundness argument, and hard lemmas; **standard** once only routine lemma proving remains, since the kernel checks it. Run the model check again at that point.
+**Models:** give each helper its model by lemma difficulty: a stronger one for reductions that need a soundness argument and for hard lemmas, the standard one for routine lemmas. For the main session, follow the model check: its triggers, and the line telling the owner when they can switch back.
 
 1. **Interface Freeze:** Orchestrator builds a compiling skeleton (`<Name>/Defs.lean`, `<Name>/Basic.lean`, `<Name>/Lemmas/*.lean`, `Solution.lean`) with `sorry`d proofs and runs `./scripts/check-statements.sh` to confirm `Challenge` and `Solution` elaborated types match identically. Do **not** modify `Defs.lean` during fan-out.
 2. **Skeptic Gate:** Run `computational-skeptic` (Python `fractions` exact arithmetic in `/tmp`) on non-trivial intermediate claims — including the paper's own intermediate lemmas — to catch typos, missing constants, or false steps before formalizing.

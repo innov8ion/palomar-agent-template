@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0 — 2026-11-30
+
+- Model guidance adapts to the paper instead of fixing a tier per stage. At Gate 1 the agent profiles the paper (exhibit an object, rule every object out, or an analytic argument; how much computation; what theory Mathlib lacks) and says where a stronger model would help, or that the current one is fine throughout. Afterwards it recommends a stronger model only on a trigger (a named design step is about to start, a lemma reached `DEAD END` twice, or the audit failed on fidelity), in one line, before the work, stating that staying is fine and that a stronger model uses more of the owner's plan. It says without asking when the owner can switch back. Helpers' models remain the agent's to assign.
+
 ## 0.10.0 — 2026-11-30
 
 - The Statement Audit runs from the drafting agent's own harness, with no step for the owner: a fresh-context, read-only subagent on a different model from the drafter's, given only the files and the paper's source. A different model family becomes an opt-in further check (Codex's read-only command is given; other tools only with a confirmed read-only mode), since it needs a second tool and sends files to another provider. `review.notes` records which model audited and whether it was the same family. "Cross-Family Statement Audit" is renamed "Independent Statement Audit".

@@ -37,13 +37,13 @@ Right-size parallelism to the theorem:
 
 Each extra agent multiplies usage, so fan out parallel provers only at Tier 2.
 
-**Model tiers (any harness).** Choose models by what checks the work: Lean's kernel checks every proof, so a weaker model there costs time, never correctness, while nothing but the Statement Audit checks a statement.
-- **Strongest:** the Orchestrator (Gate 1 plan, feasibility test, `Challenge.lean`, `<Name>/Defs.lean`, `formalization.yaml`), the Statement Auditor, and Lean Provers on hard lemmas.
-- **Standard:** Lean Provers on routine lemmas, the Mathlib Scout and the Computational Skeptic.
-- Record each lemma's tier on `.swarm/BOARD.md`, and retry a `DEAD END` once on the strongest model before changing its approach. Role briefs state their tier; Claude Code also reads their `model:` line. The main session cannot switch its own model: the model check at the start of each stage asks the owner when a switch would help, and records which model did which stage.
+**Model tiers (any harness).** Lean's kernel checks every proof and an independent audit checks the statement, so a weaker model costs attempts, never correctness. The owner chooses the main session's model, and staying on it is always fine.
+- **Helpers you start** take their model from you: the strongest the owner's plan offers for the Statement Auditor (different from the drafter's) and for Lean Provers on hard lemmas; the standard one for routine lemmas, the Mathlib Scout and the Computational Skeptic. Role briefs state their tier; Claude Code also reads their `model:` line.
+- Record each lemma's tier on `.swarm/BOARD.md`, and retry a `DEAD END` once on a stronger model, if the plan has one, before changing its approach.
+- **The main session:** profile the paper at Gate 1, and recommend a model change only on the triggers in `docs/PROTOCOL.md` (Model Check). Record which model did which stage.
 
 Five mandatory rules:
-1. **Gate 1 — Prior-work and foundations check:** Before writing Lean, check GitHub, the paper's own repo, `formal-conjectures`, and Palomar's `recent.json` so we do not duplicate an existing formalization. Then list what the proof rests on (computation, cited results, theory Mathlib lacks) and give the owner one recommendation with a fallback (`docs/PROTOCOL.md`, Stage 1).
+1. **Gate 1 — Prior-work and foundations check:** Before writing Lean, check GitHub, the paper's own repo, `formal-conjectures`, and Palomar's `recent.json` so we do not duplicate an existing formalization. Then list what the proof rests on (computation, cited results, theory Mathlib lacks), profile the paper, and give the owner one recommendation with a fallback (`docs/PROTOCOL.md`, Stage 1).
 2. **Independent Statement Audit:** Nothing checks a statement but this audit. Run it from your own harness with no question to the owner: a fresh-context, **read-only** subagent on a different model from the drafter's, given only the files and the paper's source. A different model family (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok) is a further check the owner can opt into. Record which model audited in `formalization.yaml` (`docs/PROTOCOL.md`, Stage 2).
 3. **Interface freeze before fan-out:** Freeze `<Name>/Defs.lean` and the `sorry`d skeleton (`Basic.lean`, `Lemmas/*.lean`, `Solution.lean`), confirm `lake build` and `./scripts/check-statements.sh` pass, and only then fan out `Lean Prover` workers.
 4. **Skeptic-before-prover:** Test non-trivial intermediate claims — including the paper's own intermediate inequalities — using Python exact arithmetic (`fractions`) in `/tmp` before formalizing them in Lean.
