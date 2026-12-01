@@ -8,10 +8,10 @@ Detailed operational runbook for `palomar-agent-template`. Agents should read on
 
 Guidance improves after a repository is created from this template. Check before starting each stage; the owner should never have to ask.
 
-**Not while a commit is waiting to be registered.** From the moment commit `A` is pushed in Stage 4 until Palomar has registered it, do not run the update. It adds a commit, and by Stage 4's rule that makes a new `A`, with CI and the preflight to run again, for a change in guidance alone. So skip this check before Stage 5.
+**Not while a commit is waiting to be registered.** From the moment commit `A` is pushed in Stage 4 until Palomar has registered it, do not run the update; the model check still runs. The preflight, the submission and the release each name `A` by its full SHA, so a guidance commit on top would not undo `A`. The hold keeps the newest commit and the submitted commit the same one, so that nobody submits the wrong SHA or runs CI and the preflight again for nothing.
 - To tell the owner an update is waiting, run `./scripts/update-guidance.sh --check`, which writes nothing.
-- The hold ends at registration. The check before Stage 6 runs as usual: the release targets `A` by its SHA, and later commits do not disturb it.
-- It also ends when a new commit is needed anyway, because Palomar asks for changes or a check has to be redone. Run the update first, so that the new `A` is verified with it.
+- The hold ends at registration, or when the owner withdraws or gives up the submission. The check before Stage 6 runs as usual: the release targets `A` by its SHA, and later commits do not disturb it.
+- It also ends when a new commit is needed anyway, because Palomar asks for changes (Stage 5, step 3) or a check has to be redone. Run the update first, so that the new `A` is verified with it.
 
 Run `./scripts/update-guidance.sh`. It finds the template this repository was created from, takes its latest `vX.Y.Z` tag (never the tip of `main`), and replaces only the guidance files: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/PROTOCOL.md`, `docs/COMPUTATIONAL-PROOFS.md`, `.claude/agents/*.md`, `.claude/rules/*.md`, `.agents/rules/*.md`, `.agents/skills/*/SKILL.md`, `CHANGELOG.md`, `.template-version`. It never touches scripts, workflows, settings, hooks, Lean files, metadata, or vendored files.
 
@@ -142,7 +142,7 @@ Table last checked 2026-11-30; the Antigravity row was reported from inside that
 
 **Write the README first.** `README.md` is still the template's until you replace it, and it is the first thing a reviewer reads. Write one for this formalization: what the paper proves, what the Lean statement says and where it is, how the proof is organised, how to check it, what is not formalized, and the credit to the paper and its authors. State no result of any single run. CI rejects a repository whose README is still the template's.
 
-Commit `A` is the commit the owner submits: the last one, with everything verified on it. If anything changes after CI or the preflight has run, even the README, the new commit becomes `A` and both run again on it.
+Commit `A` is the commit the owner submits: the last one, with everything verified on it. If anything in the submission changes after CI or the preflight has run (the proofs, the statement, the metadata, even the README), the new commit becomes `A` and both run again on it.
 
 Run every local check before pushing commit `A`:
 ```bash
@@ -186,7 +186,7 @@ Say which points are facts from this run and which are your opinion. Leave out l
 
 ## Stage 5 — Palomar Submission & Review (Human Gates 2 & 3)
 
-Do not run the template update before this stage, or during it: commit `A` stays the last commit until it is registered (Before Every Stage — Template Update).
+Do not run the template update before this stage, or while the submission waits to be registered, unless step 3 below calls for a new commit `A` (Before Every Stage — Template Update).
 
 1. **Human Gate 2 (Primary route — browser sign-in):** Submit commit `A` at `https://submit.palomar-registry.org/` with GitHub sign-in. Save the status page link (Palomar does not send emails).
    - *(Fallback only, if browser sign-in is unavailable)*: run `./scripts/palomar-submit.sh <owner/repo> <commit-A>` after explicit user confirmation.

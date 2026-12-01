@@ -10,7 +10,7 @@ Rules for **any** coding agent harness (Claude Code, Codex, Antigravity, Grok Bu
 
 Before starting each stage, run `./scripts/update-guidance.sh`, then the model check (`docs/PROTOCOL.md`, Before Every Stage). The script refreshes these guidance files from the latest tagged version of the template this repository was created from. It changes guidance files only. Exit 3 means the owner must see the difference first; exit 1 means it could not run (no network, a sandbox, or `gh` not signed in), which is a failure to fix or report, never "up to date".
 
-Skip it before Stage 5. From the push of commit `A` until Palomar has registered it, an update would add a commit and make `A` stale (`docs/PROTOCOL.md`, Before Every Stage).
+Before Stage 5, skip the update but not the model check. From the push of commit `A` until Palomar has registered it, the newest commit stays the one being submitted (`docs/PROTOCOL.md`, Before Every Stage).
 
 ## Owner Decisions
 
