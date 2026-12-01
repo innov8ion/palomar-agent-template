@@ -29,7 +29,11 @@ Detailed operational runbook for `palomar-agent-template`. Agents should read on
 
 ## Stage 2 — Statement Authoring & Cross-Family Audit
 
-1. **Feasibility test (if agreed at Gate 1):** Run it before writing `Challenge.lean`, within its time box, on a representative slice of the computation. Probe with `lake env lean --stdin` or a file outside the repository, never a scratch `.lean` file inside it. Report to the owner what was checked, the time and memory it took, and whether it scales to the whole proof; then follow the plan or the fallback agreed at Gate 1.
+1. **Feasibility test (if agreed at Gate 1):** Run it before writing `Challenge.lean`, within its time box, on a representative slice of the computation. Probe with `lake env lean --stdin` or a file outside the repository, never a scratch `.lean` file inside it.
+   - Measure proving and verification: time and peak memory in Lean's kernel, **and** a replay of the heaviest slice through NanoDa (the toolchain's `leanexport` and `nanoda_bin`, as in `scripts/kernels-local.sh`). An external kernel can be much slower than Lean's on large `decide` proofs. If the replay needs a temporary module inside the repository, delete it before the next commit.
+   - Estimate the whole proof in both, and compare with the CI job `Build Lean, check statements, and verify with NanoDa`, which must fetch Mathlib, build everything and replay it within 60 minutes on a GitHub runner (slower than a recent laptop).
+   - **Clear margin:** the estimated build and external replay together use at most half of that limit, and memory stays bounded by splitting into smaller theorems. Report the numbers to the owner and continue to the next step without waiting.
+   - **No clear margin:** stop, report the numbers, and offer the fallback agreed at Gate 1.
 2. **Mathlib Scout:** Use `lake env lean --stdin` (`#check`, `exact?`, `#print`) to locate canonical Mathlib definitions. Avoid inventing custom definitions in `Challenge.lean` when Mathlib already defines the concept.
 3. **Author `Challenge.lean` + `<Name>/Defs.lean` + `formalization.yaml`:**
    - Keep `Challenge.lean` under **300 lines / 32 KiB** (Palomar hard limit: 1,000 lines / 100 KiB), starting with `module`, importing **only** Lean core / allowlisted Mathlib / Tau Ceti / CSLib.
