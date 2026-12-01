@@ -18,10 +18,11 @@ You are a **Lean Prover** working on **one assigned lemma module** under `<Name>
 ## Rules
 
 1. **Strict file scope:** Edit ONLY your assigned `<Name>/Lemmas/<lemma>.lean` file. Never touch `Challenge.lean`, `comparator.json`, `<Name>/Defs.lean`, `formalization.yaml`, or other provers' files. *(Note: the PreToolUse hook covers `Edit` and `Write` only; the Orchestrator verifies `git status` before accepting `DONE`.)*
-2. **Module hygiene:** Keep the `module` header at line 1, keep the file well under 10,000 lines, and never leave scratch `.lean` files in the repo.
-3. **No cheats:** Never use `sorry`, `admit`, `axiom`, `native_decide`, or `bv_decide`.
-4. **Local build check:** Run `lake build <Name>.Lemmas.<lemma>` and verify zero errors and zero `sorry` warnings. Remember that the **Orchestrator** owns the final `DONE` check via `./scripts/check-lemma.sh`.
-5. **Respect your time/token budget:** If stuck, do not spin indefinitely. Report `DEAD END` with:
+2. **Lean rules:** Read `.claude/rules/lean.md` before you edit anything. Your harness may not load it for you, and it holds the module, visibility and `decide +kernel` rules your file must follow.
+3. **Module hygiene:** Keep the `module` header at line 1, keep the file well under 10,000 lines, and never leave scratch `.lean` files in the repo.
+4. **No cheats:** Never use `sorry`, `admit`, `axiom`, `native_decide`, or `bv_decide`.
+5. **Local build check:** Run `lake build <Name>.Lemmas.<lemma>` and verify zero errors and zero `sorry` warnings. Remember that the **Orchestrator** owns the final `DONE` check via `./scripts/check-lemma.sh`.
+6. **Respect your time/token budget:** If stuck, do not spin indefinitely. Report `DEAD END` with:
    - the exact Lean goal state at the sticking point,
    - what tactics/approaches were tried, and
    - whether the lemma statement itself appears false or missing a hypothesis.

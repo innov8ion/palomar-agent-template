@@ -1,21 +1,21 @@
 # Agent Instructions (`palomar-agent-template`)
 
-Canonical rules for **any** coding agent harness (Claude Code, Codex, Antigravity, Grok Build, GitHub Copilot, or another). For the full 6-stage runbook and checklists, read `docs/PROTOCOL.md` on demand (do not preload it at session start).
+Rules for **any** coding agent harness (Claude Code, Codex, Antigravity, Grok Build, GitHub Copilot, or another). The step-by-step runbook is `docs/PROTOCOL.md`: read the stage you are in, on demand.
 
-- **Portable role briefs:** Any harness spawning subagents should reuse the plain-Markdown role prompts in `.claude/agents/` (`statement-auditor.md`, `mathlib-scout.md`, `computational-skeptic.md`, `lean-prover.md`).
-- **Cross-harness local guard:** Run `./scripts/install-git-hooks.sh` once after cloning so Git enforces `.audit-pin`, Lean module headers, and claim linting regardless of which harness commits.
+- **Files your harness may not load by itself.** Before editing any `.lean` file, read `.claude/rules/lean.md`. Before starting a helper, read its role brief in `.claude/agents/` (`statement-auditor.md`, `mathlib-scout.md`, `computational-skeptic.md`, `lean-prover.md`). This applies in every harness other than Claude Code, and in Claude Code when the session was started outside this repository.
+- **Git hooks.** Run `./scripts/install-git-hooks.sh` once after cloning. They are the only guard that works in every harness.
 
 ## Template Updates
 
-Before starting each stage, run `./scripts/update-guidance.sh`, then the model check (`docs/PROTOCOL.md`, Before Every Stage). The script refreshes these guidance files from the latest tagged version of the template this repository was created from, and stops for the owner when an update touches the submission and release rules. The owner never has to ask for either.
+Before starting each stage, run `./scripts/update-guidance.sh`, then the model check (`docs/PROTOCOL.md`, Before Every Stage). The script refreshes these guidance files from the latest tagged version of the template this repository was created from. It changes guidance files only. Exit 3 means the owner must see the difference first; exit 1 means it could not run (no network, a sandbox, or `gh` not signed in), which is a failure to fix or report, never "up to date".
 
 ## Owner Decisions
 
-When a decision is the owner's, ask one question at a time, after the report and not inside it. Use your harness's question tool if it has one, with the recommended option first. Otherwise end with the question on its own line, followed by lettered choices, recommended first, so the owner can answer with a letter. This is about how to ask, not how often: never turn a status report into a question, and never ask what the protocol lets you decide.
+When a decision is the owner's, ask one question at a time, after the report and not inside it. Use your harness's question tool where it suits the question, with the recommended option first; otherwise end with the question on its own line and lettered choices, recommended first. Gate 1 is one question: the whole recommendation, accepted with a yes, with details such as the author's name proposed inside it. This is about how to ask, not how often: never turn a status report into a question, and never ask what the protocol lets you decide.
 
 ## Authoritative Upstream Policy (Never Paraphrase)
 
-Binding Palomar requirements live upstream — always defer to them and to the vendored scripts rather than memory:
+Binding Palomar requirements live upstream. Defer to them and to the vendored scripts, never to memory:
 - Submission policy: `https://github.com/PalomarRegistry/PalomarPolicy/blob/main/CONTRIBUTING.md`
 - Agent intake spec: `https://submit.palomar-registry.org/llms.txt`
 - Metadata schema (`formalization.yaml` v0.4): `https://github.com/mathlib-initiative/formalization.yaml`
@@ -23,41 +23,32 @@ Binding Palomar requirements live upstream — always defer to them and to the v
 
 ## Hard Repository Invariants
 
-1. **Module system & zero stray `.lean` files:** Every committed `.lean` file must start with `module` (doc comments go *after* `module`). Never leave scratch `.lean` files inside the repository — `scripts/check-lean-sources.py` walks the working tree including gitignored files. Use `lake env lean --stdin` for `#check`/`exact?`, and `/tmp` for throwaway Python/scratch scripts. Scripts that generate data a proof relies on are not scratch: they belong in `tools/` (see invariant 9).
-2. **Challenge/Solution parity (`<Name>/Defs.lean`):** Put EVERY custom definition restated in `Challenge.lean` into the single module `<Name>/Defs.lean`, in the **exact same declaration order** as `Challenge.lean`. Put proofs only in `Basic.lean` and `Lemmas/*.lean`. Verify parity locally with `./scripts/check-statements.sh`.
-3. **Audit pin on `Challenge.lean` + `comparator.json`:** After Statement Audit passes, pin both files with `python3 scripts/check-audit-pin.py --record --auditor "..."`. Never edit `Challenge.lean` or `comparator.json` without re-auditing and updating `.audit-pin`.
-4. **Non-vacuity sanity check:** Every formalization must include a theorem in `<Name>/Basic.lean` proving that the main theorem's hypotheses are simultaneously satisfiable.
-5. **Toolchain parity:** `lean-toolchain` must match `.lake/packages/mathlib/lean-toolchain` exactly (`./scripts/check-toolchain-sync.sh`).
-6. **No unlinked run-specific kernel claims:** Never claim a specific run passed external kernels in `README.md`, `docs/`, or Lean comments unless linked to an explicit GitHub Actions run URL, and never put one-run kernel results in `formalization.yaml`, `.zenodo.json`, or `CITATION.cff` (`python3 scripts/lint-claims.py`).
-7. **Authoritative `DONE` gate:** Never treat `lake env lean` exit 0 as proof of completion (it reads stale `.olean`s and allows `sorry`). A module/lemma is `DONE` ONLY when the Orchestrator runs `./scripts/check-lemma.sh <Module> <Decl...>` and it passes (`lake build` + zero `sorry` warnings + `#print axioms` restricted to `propext`, `Classical.choice`, `Quot.sound`).
-8. **No unproved results as hypotheses:** Never state a result the paper proves, in particular one established by computation, as a hypothesis of the main theorem. A result the paper cites from other work, and Mathlib lacks, may be an explicit hypothesis only if the owner agreed at Gate 1 and `status.scope` and `fidelity.divergences` advertise the theorem as conditional. If part of the paper is out of reach, narrow the claim and say so there.
-9. **Computational proofs:** When the kernel checks a large computation, state `Challenge.lean` with Mathlib's own notions, prove every reduction and checker sound, derive the data in Lean, and commit the generators to `tools/`. Follow the checklist in `docs/PROTOCOL.md` (Stage 3).
+1. **Modules, and no stray `.lean` files.** Every `.lean` file starts with `module`, with any doc comment after it. Never leave a scratch `.lean` file in the repository, even an ignored one: probe with `lake env lean --stdin`, and keep throwaway scripts in `/tmp`. Scripts that generate data a proof relies on belong in `tools/`.
+2. **Challenge/Solution parity.** Every custom definition restated in `Challenge.lean` lives in `<Name>/Defs.lean`, in the same order. Proofs go in `Basic.lean` and `Lemmas/*.lean`. Check with `./scripts/check-statements.sh`.
+3. **Audit pin.** After the Statement Audit passes, pin `Challenge.lean` and `comparator.json` with `python3 scripts/check-audit-pin.py --record --auditor "..."`. Never edit either without a new audit and a new pin.
+4. **Non-vacuity.** `<Name>/Basic.lean` proves the main theorem's hypotheses can hold together.
+5. **Toolchain parity.** `lean-toolchain` matches Mathlib's (`./scripts/check-toolchain-sync.sh`).
+6. **No unlinked run results.** Never write that a run passed external kernels unless it links the GitHub Actions run, and never in `formalization.yaml`, `.zenodo.json` or `CITATION.cff` (`python3 scripts/lint-claims.py`).
+7. **The `DONE` gate.** A lemma is `DONE` only when the Orchestrator runs `./scripts/check-lemma.sh <Module> <Decl...>` and it passes. Always give the declaration names: they are what the axiom check runs on. A clean `lake env lean` or `lake build` is not `DONE`.
+8. **No unproved results as hypotheses.** Never state a result the paper proves, in particular one established by computation, as a hypothesis of the main theorem, and never build it into a class, structure or definition in `<Name>/Defs.lean`. A standard published theorem the paper cites, and Mathlib lacks, may be an explicit hypothesis only if the owner agreed at Gate 1 and `status.scope` and `fidelity.divergences` say the theorem is conditional. If part of the paper is out of reach, narrow the claim and say so there.
+9. **Computational proofs.** State `Challenge.lean` with Mathlib's own notions, prove every reduction and checker sound, derive the data in Lean, and commit the generators to `tools/` (`docs/PROTOCOL.md`, Stage 3).
 
-## Swarm Coordination Protocol
+## Working With Helpers
 
-Right-size parallelism to the theorem:
-- **Tier 1 (1–3 lemmas):** Single Orchestrator + independent `Statement Auditor`.
-- **Tier 2 (4–10+ lemmas):** Orchestrator + `Mathlib Scout` + `Computational Skeptic` + 2–3 parallel `Lean Prover` workers.
-
-Each extra agent multiplies usage, so fan out parallel provers only at Tier 2.
-
-**Model tiers (any harness).** Lean's kernel checks every proof and an independent audit checks the statement, so a weaker model costs attempts, never correctness. The owner chooses the main session's model, and staying on it is always fine.
-- **Helpers you start** take their model from you: the strongest the owner's plan offers for the Statement Auditor (different from the drafter's) and for Lean Provers on hard lemmas; the standard one for routine lemmas, the Mathlib Scout and the Computational Skeptic. Role briefs state their tier; Claude Code also reads their `model:` line.
-- Record each lemma's tier on `.swarm/BOARD.md`, and retry a `DEAD END` once on a stronger model, if the plan has one, before changing its approach.
-- **The main session:** profile the paper at Gate 1, and recommend a model change only on the triggers in `docs/PROTOCOL.md` (Model Check). Record which model did which stage.
-
-Five mandatory rules:
-1. **Gate 1 — Prior-work and foundations check:** Before writing Lean, check GitHub, the paper's own repo, `formal-conjectures`, and Palomar's `recent.json` so we do not duplicate an existing formalization. Then list what the proof rests on (computation, cited results, theory Mathlib lacks), profile the paper, and give the owner one recommendation with a fallback (`docs/PROTOCOL.md`, Stage 1).
-2. **Independent Statement Audit:** Nothing checks a statement but this audit. Run it from your own harness with no question to the owner: a fresh-context, **read-only** subagent on a different model from the drafter's, given only the files and the paper's source. A different model family (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok) is a further check the owner can opt into. Record which model audited in `formalization.yaml` (`docs/PROTOCOL.md`, Stage 2).
-3. **Interface freeze before fan-out:** Freeze `<Name>/Defs.lean` and the `sorry`d skeleton (`Basic.lean`, `Lemmas/*.lean`, `Solution.lean`), confirm `lake build` and `./scripts/check-statements.sh` pass, and only then fan out `Lean Prover` workers.
-4. **Skeptic-before-prover:** Test non-trivial intermediate claims — including the paper's own intermediate inequalities — using Python exact arithmetic (`fractions`) in `/tmp` before formalizing them in Lean.
-5. **Single checkout + per-lemma ownership + `.swarm/BOARD.md`:**
-   - Do **not** use git worktrees for Lean provers (`.lake` is ~8 GB). Give each prover one dedicated file under `<Name>/Lemmas/<lemma>.lean` and forbid edits to `Challenge.lean`, `comparator.json`, `<Name>/Defs.lean`, or other provers' files.
-   - Only the Orchestrator writes `.swarm/BOARD.md` (gitignored), tracking `OPEN` / `TAKEN` / `DONE` / `DEAD END` (every `DEAD END` must include the exact Lean goal state and obstruction). Time-box workers by wall-clock or token budget rather than arbitrary round counts.
+- **Tier 1 (1–3 lemmas):** one Orchestrator, plus the independent Statement Auditor. **Tier 2 (4 or more):** add a Mathlib Scout, a Computational Skeptic and 2–3 parallel Lean Provers. Each extra agent multiplies usage, so fan out only at Tier 2.
+- **Gate 1 before any Lean:** the prior-work check, then what the proof rests on, then one recommendation with a fallback (`docs/PROTOCOL.md`, Stage 1).
+- **Independent Statement Audit:** nothing else checks a statement. Run it from your own harness: a fresh-context, read-only helper on a different model from the drafter's, given only the files and the paper's source. Never let it fall back silently to the drafter's model or a weaker one (`docs/PROTOCOL.md`, Stage 2).
+- **Freeze before fan-out:** freeze `<Name>/Defs.lean` and the `sorry`d skeleton, confirm `lake build` and `./scripts/check-statements.sh`, then start provers.
+- **Skeptic before prover:** test non-trivial intermediate claims, including the paper's own, with exact arithmetic before formalizing them.
+- **One checkout, one file per prover.** No git worktrees. A prover edits only its own `<Name>/Lemmas/<lemma>.lean`. Only the Orchestrator writes `.swarm/BOARD.md`, recording each lemma's state and model tier, and checks `git status` after every helper. Give helpers a time or token budget, not a number of rounds.
+- **Models.** Stay on the owner's model unless a trigger in `docs/PROTOCOL.md` (Model Check) fires. Choose each helper's model by its role brief's tier, and retry a `DEAD END` once on a stronger helper before changing its approach.
+- Your harness may have its own feature called a swarm. This protocol does not use it; start helpers with your ordinary subagent tool.
 
 ## Submission & Release Guardrails
 
-- **Preflight first:** Always pass `CI` (`ci.yml`) and manual `palomar-preflight.yml` (both `submission.yml` and `render-challenge.yml`) on the exact target commit SHA before submitting.
-- **Browser sign-in is primary:** Submit commit `A` at `https://submit.palomar-registry.org/` via browser sign-in. Never automate browser OAuth. Use `scripts/palomar-monitor.py` (read-only) to poll status; keep `scripts/palomar-submit.sh` strictly as an explicit human-approved fallback.
-- **No agent registration or withdrawal:** Never call a Palomar route that registers or withdraws, and never use `.palomar/token` for anything but `GET /api/submission` and `GET /api/review`. Registration is permanent and is done by a person on the status page.
-- **Exact SHA release:** Tag commit `A` directly (`./scripts/release.sh <owner/repo> v1.0.0 <commit-A>`) only after verifying the Zenodo webhook is active. Edit Zenodo metadata afterwards to add the Palomar ID, add the all-versions DOI to ORCID manually, and add links to `README.md` in an untagged commit on `main`.
+- **Ask before anything public.** Get the owner's yes before every `git push`, release, or submission command. Some harnesses have no guard that would stop you.
+- **Preflight first.** Pass `CI` (`ci.yml`) and the manual `palomar-preflight.yml` (both `submission.yml` and `render-challenge.yml`) on the exact target commit before submitting.
+- **Browser sign-in is primary.** The owner submits commit `A` at `https://submit.palomar-registry.org/`. Never automate the sign-in. Poll with the read-only `scripts/palomar-monitor.py`; `scripts/palomar-submit.sh` is a fallback only on the owner's explicit request.
+- **No agent registration or withdrawal.** Never call a Palomar route that registers or withdraws, and use `.palomar/token` only for `GET /api/submission` and `GET /api/review`. Registration is permanent and is done by a person.
+- **Exact SHA release.** Tag commit `A` itself (`./scripts/release.sh <owner/repo> v1.0.0 <commit-A>`), only after confirming the Zenodo webhook is active.
+- **Author email is a draft.** Never send it.

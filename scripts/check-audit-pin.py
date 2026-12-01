@@ -4,7 +4,7 @@
 Prevents silent statement or target-list drift after Statement Audit.
 
 Usage:
-  scripts/check-audit-pin.py --record --auditor "<model/name>"   # after Statement Audit passes
+  scripts/check-audit-pin.py --record --auditor "<model/name>" --drafter "<model/name>"   # after Statement Audit passes
   scripts/check-audit-pin.py [--require]                         # verify pins match working tree
 """
 import argparse
@@ -23,6 +23,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--record", action="store_true", help="Record Challenge.lean + comparator.json SHA-256 to .audit-pin")
     parser.add_argument("--auditor", default="", help="Auditor identifier (required with --record)")
+    parser.add_argument("--drafter", default="", help="Who or what drafted the statement (model or person)")
     parser.add_argument("--require", action="store_true", help="Fail if .audit-pin is missing")
     args = parser.parse_args()
 
@@ -47,6 +48,7 @@ def main() -> int:
             "challenge_sha256": actual_challenge,
             "comparator_sha256": actual_comparator,
             "auditor": args.auditor.strip(),
+            **({"drafter": args.drafter.strip()} if args.drafter.strip() else {}),
             "recorded_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         }
         pin_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -54,6 +56,11 @@ def main() -> int:
             f"Recorded audit pin: Challenge.lean ({actual_challenge[:12]}...) + "
             f"comparator.json ({actual_comparator[:12]}...) by {payload['auditor']}."
         )
+        drafter = args.drafter.strip()
+        if not drafter:
+            print("note: no --drafter given, so the pin cannot show that the auditor differed from the drafter.")
+        elif drafter.casefold() == args.auditor.strip().casefold():
+            print("WARNING: the drafter and the auditor are the same. This is a same-model audit: say so to the owner and in review.notes.")
         return 0
 
     if not pin_path.is_file():

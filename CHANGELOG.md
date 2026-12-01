@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.13.0 — 2026-11-30
+
+Fixes from two independent reviews, of 0.12.0 and then of this version's first build, carried out in a different harness by a different model family.
+
+- `scripts/update-guidance.sh`:
+  - a failed network call or `gh` sign-in is an error (exit 1), not "nothing to do";
+  - a refused commit is undone exactly, so nothing is left half-applied and the next run does the update;
+  - a local edit the owner has approved over no longer blocks every later update, and `--owner-approved` needs the `--tag` the owner reviewed;
+  - guidance files that exist only in a repository are never deleted, and one the owner deleted is not brought back without asking;
+  - symbolic links in a template are refused;
+  - it also stops for the owner when an update changes the `Hard Repository Invariants`, how updates are run in `AGENTS.md`, anything after the submission and release rules, or the statement auditor's instructions. These stops guard against a rule changing unnoticed, not against a hostile template.
+  - Its tests grew from 26 to 89 checks.
+- `scripts/check-lemma.sh` no longer passes a module without declaration names, because the axiom check runs on them. `--build-only` checks that a skeleton compiles, placeholders included, and says it is not `DONE`. New tests in `test/check_lemma_test.sh` (23 checks) use a stand-in for `lake`.
+- `scripts/check-audit-pin.py --record` takes `--drafter` and warns when drafter and auditor are the same.
+- Statement audit: the auditor never falls back silently to the drafter's model or a weaker one, reports the model it ran on, and a same-model audit is recorded as such. The audit prompt includes `<Name>/Basic.lean`. A second audit by another model family is raised once, in Stage 2, and only when it is likely to matter.
+- Author identity is settled at Gate 1 in one line when it is on record; Stage 2 does not ask again.
+- Every harness is told to read `.claude/rules/lean.md` and the role briefs itself, since only Claude Code started inside the repository loads them. `.agents/rules/lean.md` points to it, and so does the prover's brief. `GEMINI.md` is rewritten for Antigravity: helpers, the missing guard settings, and the sandbox.
+- Model check: no recommendation when the session is already on the strongest model; the owner is told they can switch back as soon as the design work is committed; an Antigravity row in the model table. The stale per-stage tier lines on Stages 4 to 6 are removed.
+- Timing a CI run: CI runs on a push to `main`, a pull request or a manual run, not on a pushed branch alone.
+- Stage 3 says what to do when the statement, or a step of the paper, turns out to be wrong. Stage 4 checks the non-vacuity theorem and the generators, and asks the owner before the first push of the proofs.
+- `AGENTS.md` is about a fifth shorter, and `README.md` matches the current stages.
+
+Not in this version: neither test script runs in CI yet.
+
+Because this version changes protected sections, existing repositories will show their owner the difference before applying it.
+
 ## 0.12.0 — 2026-11-30
 
 - Owner decisions are asked the same way every time: one question at a time, after the report, through the harness's question tool where it has one (recommended option first), otherwise as a question on its own line with lettered choices. The rule covers how to ask, not how often.
