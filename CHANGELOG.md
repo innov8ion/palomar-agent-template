@@ -22,7 +22,7 @@ Fixes from two independent reviews, of 0.12.0 and then of this version's first b
 - Stage 3 says what to do when the statement, or a step of the paper, turns out to be wrong. Stage 4 checks the non-vacuity theorem and the generators, and asks the owner before the first push of the proofs.
 - `AGENTS.md` is about a fifth shorter, and `README.md` matches the current stages.
 
-Not in this version: neither test script runs in CI yet.
+Both test scripts now run in the template's own CI.
 
 Because this version changes protected sections, existing repositories will show their owner the difference before applying it.
 
