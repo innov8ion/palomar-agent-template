@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0 — 2026-11-30
+
+- Owner decisions are asked the same way every time: one question at a time, after the report, through the harness's question tool where it has one (recommended option first), otherwise as a question on its own line with lettered choices. The rule covers how to ask, not how often.
+
 ## 0.11.0 — 2026-11-30
 
 - Model guidance adapts to the paper instead of fixing a tier per stage. At Gate 1 the agent profiles the paper (exhibit an object, rule every object out, or an analytic argument; how much computation; what theory Mathlib lacks) and says where a stronger model would help, or that the current one is fine throughout. Afterwards it recommends a stronger model only on a trigger (a named design step is about to start, a lemma reached `DEAD END` twice, or the audit failed on fidelity), in one line, before the work, stating that staying is fine and that a stronger model uses more of the owner's plan. It says without asking when the owner can switch back. Helpers' models remain the agent's to assign.
