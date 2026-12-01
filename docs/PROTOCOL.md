@@ -8,6 +8,11 @@ Detailed operational runbook for `palomar-agent-template`. Agents should read on
 
 Guidance improves after a repository is created from this template. Check before starting each stage; the owner should never have to ask.
 
+**Not while a commit is waiting to be registered.** From the moment commit `A` is pushed in Stage 4 until Palomar has registered it, do not run the update. It adds a commit, and by Stage 4's rule that makes a new `A`, with CI and the preflight to run again, for a change in guidance alone. So skip this check before Stage 5.
+- To tell the owner an update is waiting, run `./scripts/update-guidance.sh --check`, which writes nothing.
+- The hold ends at registration. The check before Stage 6 runs as usual: the release targets `A` by its SHA, and later commits do not disturb it.
+- It also ends when a new commit is needed anyway, because Palomar asks for changes or a check has to be redone. Run the update first, so that the new `A` is verified with it.
+
 Run `./scripts/update-guidance.sh`. It finds the template this repository was created from, takes its latest `vX.Y.Z` tag (never the tip of `main`), and replaces only the guidance files: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/PROTOCOL.md`, `docs/COMPUTATIONAL-PROOFS.md`, `.claude/agents/*.md`, `.claude/rules/*.md`, `.agents/rules/*.md`, `.agents/skills/*/SKILL.md`, `CHANGELOG.md`, `.template-version`. It never touches scripts, workflows, settings, hooks, Lean files, metadata, or vendored files.
 
 - **Exit 0:** up to date, or updated and committed on its own. Tell the owner in one line which rules changed, from the changelog entries it prints. Finished work stands; say what has to be redone only where the changelog reports a correctness problem in a step already done (see below).
@@ -180,6 +185,8 @@ Say which points are facts from this run and which are your opinion. Leave out l
 ---
 
 ## Stage 5 — Palomar Submission & Review (Human Gates 2 & 3)
+
+Do not run the template update before this stage, or during it: commit `A` stays the last commit until it is registered (Before Every Stage — Template Update).
 
 1. **Human Gate 2 (Primary route — browser sign-in):** Submit commit `A` at `https://submit.palomar-registry.org/` with GitHub sign-in. Save the status page link (Palomar does not send emails).
    - *(Fallback only, if browser sign-in is unavailable)*: run `./scripts/palomar-submit.sh <owner/repo> <commit-A>` after explicit user confirmation.

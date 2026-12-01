@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.1 — 2026-11-30
+
+Fixed:
+- The update check ran before every stage, Stage 5 included. There it would add a guidance commit on top of commit `A`, the one already checked by CI and the preflight and about to be submitted, so both would have to run again for no change in the proofs. The check is now held from the push of commit `A` until Palomar has registered it. `--check`, which writes nothing, can still report that an update is waiting, and the hold ends early if a new commit is needed anyway.
+
+This changes how updates are run, so `./scripts/update-guidance.sh` stops for the owner (exit 3) before applying it.
+
 ## 0.14.0 — 2026-11-30
 
 Lessons from the first formalization to run the whole template, gathered in a debrief from its agent and an independent review of that debrief.
