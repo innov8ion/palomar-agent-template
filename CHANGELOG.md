@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 — 2026-11-30
+
+- Feasibility is judged against the real limits, read rather than remembered: Palomar's pinned `verification-profile.json` for time and memory, and this repository's own CI job limit, which the owner can raise. Three outcomes: fits; fits Palomar but needs the owner's yes to raise the CI limit; or the Gate 1 fallback.
+- Gate 1's computation check becomes a foundations check: computation, results cited from other work, and theory Mathlib lacks. A cited result Mathlib lacks may be a hypothesis only with the owner's agreement and a theorem advertised as conditional. A narrower fallback must itself meet Palomar's suitability tests; otherwise the only fallback is to release the claim.
+- Template updates follow the latest `vX.Y.Z` tag, never the tip of `main`, and any change to the submission and release guardrails, Stages 5–6 or the update rule itself is shown to the owner before it is applied.
+- `AGENTS.md` is shorter: the update steps and the computational-proof checklist (now stated for any paper) moved to `docs/PROTOCOL.md`, which is read on demand.
+
 ## 0.6.0 — 2026-11-30
 
 - Template updates without the owner asking: at the start of every stage, the agent finds the template its repository was created from (GitHub records it), compares `.template-version`, and if the template is newer refreshes only the guidance files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/PROTOCOL.md`, role briefs, rules, skill, changelog), commits that on its own, and says in one line what changed. Scripts, workflows, settings, Lean files, metadata and vendored files are never touched; locally edited guidance is shown to the owner instead of overwritten.

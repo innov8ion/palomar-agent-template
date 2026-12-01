@@ -14,7 +14,7 @@ This is a thin Agent Skills adapter compatible with any harness supporting `.age
 
 ## Key Execution Rules
 
-- **Template updates:** At the start of every stage, run the template-update check in `AGENTS.md`, which refreshes the guidance files from the template this repository was created from.
+- **Template updates:** At the start of every stage, run the template-update check at the top of `docs/PROTOCOL.md`, which refreshes the guidance files from the latest tagged version of the template this repository was created from.
 - **Cross-family Statement Audit:** Audit `Challenge.lean` using a **different model family** than the one that drafted it (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok). Hand the owner a ready-to-paste auditor prompt (`.swarm/audit-prompt.md`) and ask them to paste the reply back.
 - **Tier 1 vs. Tier 2 subagents:** For 1–3 lemmas, stay single-agent + separate-context Statement Audit. For 4+ lemmas, freeze `<Name>/Defs.lean` and the `sorry`d skeleton first, verify `./scripts/check-statements.sh`, then fan out parallel `lean-prover` subagents on disjoint `<Name>/Lemmas/*.lean` files in the single checkout (never duplicate `.lake` per prover).
 - **Authoritative DONE gate:** Always run `./scripts/check-lemma.sh <Module> <Decl...>` yourself after any worker finishes; never accept prose claims or bare `lake env lean` exit 0.
