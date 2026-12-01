@@ -46,6 +46,14 @@ Right-size parallelism to the theorem:
 - **Tier 1 (1–3 lemmas):** Single Orchestrator + independent `Statement Auditor`.
 - **Tier 2 (4–10+ lemmas):** Orchestrator + `Mathlib Scout` + `Computational Skeptic` + 2–3 parallel `Lean Prover` workers.
 
+Each extra agent multiplies usage, so fan out parallel provers only at Tier 2.
+
+**Model tiers (any harness).** Choose models by what checks the work. Lean's kernel checks every proof, so a weaker model on proofs costs time, never correctness; nothing but the Statement Audit checks a statement.
+- **Strongest** (the harness's most capable model): the Orchestrator, which writes the Gate 1 plan, runs the feasibility test and authors `Challenge.lean`, `<Name>/Defs.lean` and `formalization.yaml`; the Statement Auditor; and Lean Provers on hard lemmas.
+- **Standard** (the harness's default model): Lean Provers on routine lemmas, the Mathlib Scout and the Computational Skeptic.
+- Record each lemma's tier on `.swarm/BOARD.md`. A lemma that reaches `DEAD END` is retried once on the strongest model before its approach changes.
+- Each role brief in `.claude/agents/` states its tier. Claude Code reads the brief's `model:` line; in other harnesses, pick the model by tier when starting the role.
+
 Five mandatory rules:
 1. **Gate 1 — Prior-work and computation check:** Before writing Lean, check GitHub, the paper's own repo, `formal-conjectures`, and Palomar's `recent.json` so we do not duplicate an existing formalization. Flag any proof step that rests on computation the kernel may not be able to check, and give the owner one recommendation with a fallback (`docs/PROTOCOL.md`, Stage 1).
 2. **Cross-family Statement Audit:** Prefer cross-model auditing using two **different model families** (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok). The auditor is **read-only** and returns its report; the Orchestrator records it in `formalization.yaml`. When the owner has to run the auditor in another agent, hand them a ready-to-paste prompt and say how to bring the reply back (`docs/PROTOCOL.md`, Stage 2).

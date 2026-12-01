@@ -3,6 +3,7 @@
 ## 0.6.0 — 2026-11-30
 
 - Template updates without the owner asking: at the start of every stage, the agent finds the template its repository was created from (GitHub records it), compares `.template-version`, and if the template is newer refreshes only the guidance files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/PROTOCOL.md`, role briefs, rules, skill, changelog), commits that on its own, and says in one line what changed. Scripts, workflows, settings, Lean files, metadata and vendored files are never touched; locally edited guidance is shown to the owner instead of overwritten.
+- Model tiers for any harness: strongest for the Orchestrator, the Statement Auditor and hard lemmas (work no machine checks, or that blocks progress); standard for routine lemmas, the Mathlib Scout and the Computational Skeptic (work the kernel or a script checks). Each role brief states its tier, each lemma's tier is recorded on `.swarm/BOARD.md`, and a `DEAD END` is retried once on the strongest model. Parallel provers only at Tier 2, since each agent multiplies usage.
 
 ## 0.5.0 — 2026-11-30
 
