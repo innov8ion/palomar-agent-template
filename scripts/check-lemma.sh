@@ -5,26 +5,52 @@ set -euo pipefail
 # Never rely on `lake env lean` alone (it reads stale .oleans and exits 0 on `sorry`).
 #
 # Usage:
-#   scripts/check-lemma.sh <Module> [DeclName ...]
-# If <Module> is `Solution` and no DeclName is given, reads theorem_names from comparator.json.
+#   scripts/check-lemma.sh <Module> <DeclName ...>
+#   scripts/check-lemma.sh Solution            (reads theorem_names from comparator.json)
+#   scripts/check-lemma.sh --build-only <Module>
+#
+# The declaration names are what the axiom check runs on, and that check is the one that
+# counts: a `sorry` anywhere behind a named declaration shows up as the axiom `sorryAx`,
+# as do `axiom`, `native_decide` and `bv_decide`, whether or not anything was rebuilt.
+# The scan of the build log for `sorry` warnings is a second net only: `lake build` may not
+# recompile a module that is already built, so an old warning can go unseen.
+#
+# --build-only checks that a skeleton compiles. It allows `sorry`, runs no axiom check,
+# and never makes a module DONE.
 
 usage() {
-  echo "Usage: $0 <Module> [DeclName ...]" >&2
+  echo "Usage: $0 <Module> <DeclName ...>   |   $0 Solution   |   $0 --build-only <Module>" >&2
   exit 2
 }
 
-[ $# -ge 1 ] || usage
-module="$1"
-shift
+build_only=0
+args=()
+for a in "$@"; do
+  if [ "$a" = "--build-only" ]; then build_only=1; else args+=("$a"); fi
+done
+[ ${#args[@]} -ge 1 ] || usage
+module="${args[0]}"
+decls=("${args[@]:1}")
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
-decls=("$@")
-if [ ${#decls[@]} -eq 0 ] && [ "$module" = "Solution" ] && [ -f "comparator.json" ]; then
+if [ "$build_only" -eq 0 ] && [ ${#decls[@]} -eq 0 ] && [ "$module" = "Solution" ] && [ -f "comparator.json" ]; then
+  if ! names=$(python3 -c 'import json; d = json.load(open("comparator.json")); print("\n".join(d.get("theorem_names", [])))' 2>&1); then
+    echo "FAIL: could not read theorem_names from comparator.json: $names" >&2
+    exit 1
+  fi
   while IFS= read -r line; do
     [ -n "$line" ] && decls+=("$line")
-  done < <(python3 -c 'import json; d = json.load(open("comparator.json")); print("\n".join(d.get("theorem_names", [])))')
+  done <<EOF
+$names
+EOF
+fi
+
+if [ "$build_only" -eq 0 ] && [ ${#decls[@]} -eq 0 ]; then
+  echo "FAIL: no declaration names given for $module, so the axiom check cannot run." >&2
+  echo "      Name the declarations to check, or pass --build-only if you only want the build." >&2
+  exit 2
 fi
 
 build_log=$(mktemp "${TMPDIR:-/tmp}/check-lemma-build.XXXXXX")
@@ -36,14 +62,15 @@ if ! lake build "$module" 2>&1 | tee "$build_log"; then
   exit 1
 fi
 
+if [ "$build_only" -eq 1 ]; then
+  n=$(grep -Ec "declaration uses 'sorry'|uses \`sorry\`" "$build_log" || true)
+  echo "BUILD ONLY: lake build $module succeeded ($n sorry warning(s) in this build). The axiom check did NOT run; this is not DONE."
+  exit 0
+fi
+
 if grep -Eq "declaration uses 'sorry'|uses \`sorry\`" "$build_log"; then
   echo "FAIL: $module (or a rebuilt dependency) emitted a sorry warning" >&2
   exit 1
-fi
-
-if [ ${#decls[@]} -eq 0 ]; then
-  echo "PASS: lake build $module succeeded with no sorry warnings (no declarations specified for axiom check)"
-  exit 0
 fi
 
 lean_snippet="import ${module}"$'\n'

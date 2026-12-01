@@ -31,6 +31,15 @@ jobs:
       - name: Test the metadata validator
         run: ruby test/validate_formalization_test.rb
 
+      # Both run offline: throwaway repositories for the first, a stand-in for `lake` for the second.
+      - name: Test the guidance update script (template repo only)
+        if: hashFiles('PalomarTemplate.lean') != ''
+        run: ./test/update_guidance_test.sh
+
+      - name: Test the completion check script (template repo only)
+        if: hashFiles('PalomarTemplate.lean') != ''
+        run: ./test/check_lemma_test.sh
+
       - name: Check canonical template sentinel surface (template repo only)
         if: hashFiles('PalomarTemplate.lean') != ''
         run: |

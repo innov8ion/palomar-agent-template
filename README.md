@@ -17,30 +17,30 @@ Before running the local checks and release tooling, make sure you have:
 
 ## Quickstart (creating a new formalization)
 
-1. Create a new public GitHub repository from this template, clone it locally, and install the local pre-commit guard:
+Most people point an agent at this repository and let it follow `AGENTS.md` and `docs/PROTOCOL.md`. These are the same steps by hand.
+
+1. Create a new public GitHub repository from this template, clone it, and install the local pre-commit guard:
    ```bash
    ./scripts/install-git-hooks.sh
    ```
-2. Rename the placeholder library namespace immediately and fetch the prebuilt Mathlib cache:
-   ```bash
-   ./scripts/init.sh MyTheoremName
-   lake exe cache get
-   ```
-   *(Note: once `init.sh` removes `PalomarTemplate.lean`, CI switches from template mode to derived-repository mode. The metadata CI job stays red until all `TEMPLATE:` placeholders in `formalization.yaml`, `.zenodo.json`, and `CITATION.cff` are replaced and `.audit-pin` is recorded in step 5.)*
-3. Check for prior formalizations before writing code:
+2. Check for prior formalizations before anything else:
    ```bash
    python3 scripts/check-prior-work.py 2601.12345v1 "paper title keywords"
    ```
-   and run the printed GitHub and `formal-conjectures` searches.
-4. Fetch the pinned arXiv version's LaTeX source into `.arxiv/` (gitignored):
+   and run the GitHub and `formal-conjectures` searches it prints.
+3. Decide what to formalize (Human Gate 1). List what the proof rests on: computation, results cited from other work, and theory Mathlib lacks. A proof that rests on a large computation gets a time-boxed feasibility test before the statement is written (`docs/PROTOCOL.md`, Stages 1 and 2).
+4. Rename the placeholder library, fetch the prebuilt Mathlib cache, and fetch the pinned arXiv version's LaTeX source into `.arxiv/` (gitignored):
    ```bash
+   ./scripts/init.sh MyTheoremName
+   lake exe cache get
    python3 scripts/fetch-arxiv.py 2601.12345v1
    ```
-5. Author `Challenge.lean`, `MyTheoremName/Defs.lean` (all Challenge-restated definitions in identical order), and `formalization.yaml`, then run an independent (ideally cross-model) Statement Audit and record the audit pin:
+   *(Once `init.sh` removes `PalomarTemplate.lean`, CI switches from template mode to derived-repository mode. The metadata job stays red until every `TEMPLATE:` placeholder in `formalization.yaml`, `.zenodo.json` and `CITATION.cff` is replaced and `.audit-pin` is recorded in step 5.)*
+5. Write the statement and its metadata: `Challenge.lean`, `MyTheoremName/Defs.lean` (every definition the Challenge restates, in the same order), a non-vacuity theorem in `MyTheoremName/Basic.lean`, `comparator.json`, `formalization.yaml`, `CITATION.cff` and `.zenodo.json`. Then have the statement audited independently: a fresh context, read-only, on a different model from the one that wrote it. A different model family is an optional further check. Record the audit pin:
    ```bash
-   python3 scripts/check-audit-pin.py --record --auditor "Claude / Gemini cross-audit"
+   python3 scripts/check-audit-pin.py --record --auditor "<the model or person that audited>"
    ```
-6. Prove the theorem across `MyTheoremName/Basic.lean`, `MyTheoremName/Lemmas/*.lean`, and `Solution.lean`.
+6. Prove the theorem across `MyTheoremName/Basic.lean`, `MyTheoremName/Lemmas/*.lean` and `Solution.lean`. A lemma is done when `./scripts/check-lemma.sh <Module> <Decl...>` passes for it. Scripts that generate data a proof relies on go in `tools/`.
 7. Run the full local verification suite before pushing:
    ```bash
    python3 scripts/check-lean-sources.py
@@ -51,6 +51,7 @@ Before running the local checks and release tooling, make sure you have:
    ./scripts/bump-palomar-submission.sh --check
    ./scripts/check-toolchain-sync.sh
    ./scripts/check-lemma.sh Solution
+   ./scripts/check-lemma.sh MyTheoremName.Basic <the non-vacuity theorem>
    ./scripts/check-statements.sh
    ./scripts/kernels-local.sh
    ```
@@ -60,10 +61,17 @@ Before running the local checks and release tooling, make sure you have:
     ```bash
     ./scripts/release.sh <owner>/<repo> v1.0.0 <40-char-commit-A>
     ```
-    Then add the Palomar URL to the Zenodo record's metadata (no new version), add the all-versions DOI to ORCID, and add the Palomar + Zenodo links to `README.md` in an untagged commit on `main`.
+    Then add the Palomar URL to the Zenodo record's metadata (no new version), add the all-versions DOI to ORCID, and add the Palomar + Zenodo links to `README.md` in an untagged commit on `main`. Telling the paper's author is optional: `scripts/draft-author-email.py` writes a draft for you to send yourself.
+
+## Keeping the guidance current
+
+The rules in `AGENTS.md` and `docs/PROTOCOL.md` improve after a repository is created. `./scripts/update-guidance.sh` refreshes them from the template's latest version tag. It changes guidance files only, commits them on their own, and stops for your approval when an update changes the invariants, how updates are run, the submission and release rules, or the statement auditor's instructions, or when it would overwrite guidance you edited. `.template-version` records which version a repository has, and `CHANGELOG.md` says what changed.
 
 ## Documentation
 
-- [`AGENTS.md`](AGENTS.md) — Canonical agent rules and swarm coordination protocol (shared across harnesses).
-- [`docs/PROTOCOL.md`](docs/PROTOCOL.md) — Detailed 6-stage runbook, Statement Audit rubric, and release checklist.
+- [`AGENTS.md`](AGENTS.md) — The rules every agent follows, in any harness.
+- [`docs/PROTOCOL.md`](docs/PROTOCOL.md) — The six-stage runbook, from choosing a paper to the release.
+- [`.claude/rules/lean.md`](.claude/rules/lean.md) and [`.claude/agents/`](.claude/agents/) — Lean rules and role briefs for helper agents.
+- [`.agents/skills/arxiv-to-palomar/SKILL.md`](.agents/skills/arxiv-to-palomar/SKILL.md) — The workflow as an agent skill.
+- [`CHANGELOG.md`](CHANGELOG.md) — What changed in each template version.
 - [Palomar Submission Policy](https://github.com/PalomarRegistry/PalomarPolicy/blob/main/CONTRIBUTING.md) — Binding rules for Palomar Registry submissions.
