@@ -8,15 +8,35 @@ Detailed operational runbook for `palomar-agent-template`. Agents should read on
 
 Guidance improves after a repository is created from this template. Check before starting each stage; the owner should never have to ask.
 
-1. Find the template: `gh repo view --json templateRepository -q '.templateRepository | "\(.owner.login)/\(.name)"'`. If that prints nothing (this is the template itself, or a fork), skip this section.
-2. Find its latest tagged version: `gh api repos/<template>/tags --paginate -q '.[].name' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1`. Only tags count, never the tip of `main`. If there is no such tag, or it is not newer than the local `.template-version`, stop here.
-3. Compare the guidance files at that tag (`gh api "repos/<template>/contents/<path>?ref=<tag>"`) with the local ones: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/PROTOCOL.md`, `.claude/agents/*.md`, `.claude/rules/*.md`, `.agents/skills/*/SKILL.md`, `CHANGELOG.md`, `.template-version`. An update never touches anything else: no scripts, workflows, settings, hooks, Lean files, metadata, or vendored files.
-4. Apply nothing, and show the owner the difference first, if the update (a) changes `Submission & Release Guardrails` in `AGENTS.md`, Stage 5 or 6 below, or this section, or (b) would overwrite a guidance file that was edited in this repository outside earlier template updates.
-5. Otherwise replace those files, commit the update on its own (`Update template guidance to <tag>`), and tell the owner in one line which rules changed, from the new `CHANGELOG.md` entries. If a new rule applies to work already done, say what has to be redone.
+Run `./scripts/update-guidance.sh`. It finds the template this repository was created from, takes its latest `vX.Y.Z` tag (never the tip of `main`), and replaces only the guidance files: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/PROTOCOL.md`, `.claude/agents/*.md`, `.claude/rules/*.md`, `.agents/skills/*/SKILL.md`, `CHANGELOG.md`, `.template-version`. It never touches scripts, workflows, settings, hooks, Lean files, metadata, or vendored files.
+
+- **Exit 0:** up to date, or updated and committed on its own. Tell the owner in one line which rules changed, from the changelog entries it prints. If a new rule applies to work already done, say what has to be redone.
+- **Exit 3:** nothing was written, because the update changes `Submission & Release Guardrails` in `AGENTS.md`, Stage 5 or 6 below, or this section, or would overwrite guidance edited in this repository. Show the owner the difference it printed. Only after their yes, run it again with `--owner-approved`.
+
+If the script is missing (the repository predates it), do the same by hand, in a `bash` script file rather than at an interactive prompt, where a list of paths may not split: find the template with `gh repo view --json templateRepository`, take its latest `vX.Y.Z` tag, compare the files listed above at that tag, stop for the owner in the two cases under exit 3, then replace those files and commit them alone as `Update template guidance to <tag>`.
+
+---
+
+## Before Every Stage — Model Check
+
+Each stage names the model tier it needs (`AGENTS.md`, Model tiers). After the update check:
+
+1. Say which harness and model you are running on, as your harness reports them. If you cannot tell, say so.
+2. If the stage's tier differs from your model's, tell the owner in one line what the stage needs and why, and name the exact model and setting from the table below. You cannot switch yourself: ask them to switch in their harness's model picker and reply `continue`, or reply `stay`. Ask at most once per stage. After `stay`, or if they say the model is not on their plan, carry on with the best they have and do not ask again for that tier.
+3. Record a line per stage on `.swarm/BOARD.md`: stage, harness, model, setting if known, date. Before Stage 4's checks, make `automation` in `formalization.yaml` (`methods[].models`, `tool_setup`) agree with that record.
+
+| Harness | Strongest | Standard |
+|---|---|---|
+| Claude Code | Fable 5.2 (`claude-fable-5-2`), high effort | Opus 5.5 (`claude-opus-5-5`), high effort |
+| Any other | the harness's most capable model, at its highest reasoning setting | the harness's default model |
+
+Table last checked 2026-11-30. Model names age: when your harness lists newer models, prefer what it reports, and tell the owner the table is out of date.
 
 ---
 
 ## Stage 1 — Paper Selection & Prior-Work Check (Human Gate 1)
+
+**Model tier: strongest.** The plan made here decides everything after it.
 
 1. Identify a compelling, self-contained mathematical result from a recent arXiv paper (bounds, convergence, impossibility, structural theorem) whose core mathematical objects exist in Mathlib.
 2. **Prior-formalization check (mandatory):**
@@ -44,13 +64,15 @@ Guidance improves after a repository is created from this template. Check before
 
 ## Stage 2 — Statement Authoring & Cross-Family Audit
 
+**Model tier: strongest.** Nothing checks a statement except the audit.
+
 1. **Feasibility test (if agreed at Gate 1):** Run it before writing `Challenge.lean`, within its time box, on a representative slice of the computation. Probe with `lake env lean --stdin` or a file outside the repository, never a scratch `.lean` file inside it.
-   - **Measure** time and peak memory for the heaviest slice in Lean's kernel **and** in NanoDa (the toolchain's `leanexport` and `nanoda_bin`, as in `scripts/kernels-local.sh`). An external kernel can be much slower on large `decide` proofs. If the replay needs a temporary module inside the repository, delete it before the next commit.
-   - **Estimate** the whole build plus replay, and multiply the time by 3 for a hosted runner unless you have a measurement from one.
+   - **Measure** time and peak memory for the heaviest slice in Lean's kernel **and** in NanoDa (the toolchain's `leanexport` and `nanoda_bin`, as in `scripts/kernels-local.sh`). An external kernel can be much slower on large `decide` proofs. NanoDa replays the whole export in one process and its memory grows across theorems, so splitting theorems bounds Lean's memory but not NanoDa's: measure its peak on as much of the export as exists, and say what share of the whole proof that is. If the replay needs a temporary module inside the repository, delete it before the next commit.
+   - **Estimate** the whole CI job: Lean's kernel twice (once in `lake build`, once inside `lake comparator`) plus the NanoDa replay. Multiply the time by 3 for a hosted runner unless you have a measurement from one. A measurement is better: ask the owner before pushing a branch to time one CI run.
    - **Read the limits; do not remember them.** Palomar's are the `limits` in `verification-profile.json` of `PalomarRegistry/PalomarSubmission`, at the `pipeline_commit` pinned in `.github/workflows/palomar-preflight.yml`: `execution_budget_seconds` for time, and `memory_max_percent` of the runner's RAM for memory. This repository's own is `timeout-minutes` of the job `build-and-nanoda` in `.github/workflows/ci.yml`, a setting the owner can raise.
    - **Fits:** the estimate uses at most half of this repository's CI limit and half of Palomar's memory limit. Report the numbers to the owner and continue to the next step without waiting.
    - **Fits Palomar but not this repository's CI limit:** the estimate uses at most half of Palomar's time and memory limits. The paper is still feasible. Stop and ask the owner one question: whether to raise the CI job's `timeout-minutes`. Never change it without their yes.
-   - **Otherwise:** stop, report the numbers, and offer the fallback agreed at Gate 1.
+   - **Otherwise:** stop and report the numbers. If you can name specific reductions (a symmetry argument, a smaller certificate, a faster checker proved correct once), recommend one time-boxed optimization pass followed by a new measurement. Offer the fallback agreed at Gate 1 when no such reduction exists, or when the pass does not bring the proof within the limits.
 2. **Mathlib Scout:** Use `lake env lean --stdin` (`#check`, `exact?`, `#print`) to locate canonical Mathlib definitions. Avoid inventing custom definitions in `Challenge.lean` when Mathlib already defines the concept.
 3. **Author `Challenge.lean` + `<Name>/Defs.lean` + `formalization.yaml`:**
    - Keep `Challenge.lean` under **300 lines / 32 KiB** (Palomar hard limit: 1,000 lines / 100 KiB), starting with `module`, importing **only** Lean core / allowlisted Mathlib / Tau Ceti / CSLib.
@@ -75,6 +97,8 @@ Guidance improves after a repository is created from this template. Check before
 
 ## Stage 3 — Proof Mini-Swarm
 
+**Model tier: strongest** for the interface freeze, the skeptic gate, reductions that need a soundness argument, and hard lemmas; **standard** once only routine lemma proving remains, since the kernel checks it. Run the model check again at that point.
+
 1. **Interface Freeze:** Orchestrator builds a compiling skeleton (`<Name>/Defs.lean`, `<Name>/Basic.lean`, `<Name>/Lemmas/*.lean`, `Solution.lean`) with `sorry`d proofs and runs `./scripts/check-statements.sh` to confirm `Challenge` and `Solution` elaborated types match identically. Do **not** modify `Defs.lean` during fan-out.
 2. **Skeptic Gate:** Run `computational-skeptic` (Python `fractions` exact arithmetic in `/tmp`) on non-trivial intermediate claims — including the paper's own intermediate lemmas — to catch typos, missing constants, or false steps before formalizing.
 3. **Computational proofs** (when the kernel checks a large computation):
@@ -82,7 +106,7 @@ Guidance improves after a repository is created from this template. Check before
    - Prove every reduction sound: whatever a pruning or symmetry step discards provably cannot satisfy the claim. Agreeing with the paper's counts is a sanity check, not a proof.
    - Derive in Lean every piece of data the checked statements are about, or prove supplied data equal to its definition. Certificates, such as search traces, may be supplied, because the kernel checks them.
    - Prove each certificate checker sound, and commit a tamper test as a theorem: the checker rejects a certificate with one changed entry.
-   - Split large `decide +kernel` checks across theorems so memory stays bounded.
+   - Split large `decide +kernel` checks across theorems so Lean's memory stays bounded. This does not bound NanoDa's memory; for that, reduce the total work (symmetry, shared lemmas, smaller certificates).
    - Commit the generators to `tools/` with the exact command that regenerates every data file, and pin their inputs.
 4. **Per-Lemma Fan-Out (Tier 2):**
    - Orchestrator initializes `.swarm/BOARD.md` (gitignored) with `OPEN` lemmas.
@@ -94,6 +118,8 @@ Guidance improves after a repository is created from this template. Check before
 ---
 
 ## Stage 4 — Local Verification & CI Preflight
+
+**Model tier: standard.** Scripts do the checking.
 
 Run every local check before pushing commit `A`:
 ```bash
@@ -119,6 +145,8 @@ Wait until **both** `palomar-submission-preflight` (`status: pass`) and `palomar
 
 ## Stage 5 — Palomar Submission & Review (Human Gates 2 & 3)
 
+**Model tier: standard.**
+
 1. **Human Gate 2 (Primary route — browser sign-in):** Submit commit `A` at `https://submit.palomar-registry.org/` with GitHub sign-in. Save the status page link (Palomar does not send emails).
    - *(Fallback only, if browser sign-in is unavailable)*: run `./scripts/palomar-submit.sh <owner/repo> <commit-A>` after explicit user confirmation.
 2. Monitor verification and editorial review (read-only):
@@ -131,6 +159,8 @@ Wait until **both** `palomar-submission-preflight` (`status: pass`) and `palomar
 ---
 
 ## Stage 6 — Zenodo Release & Manual ORCID Entry
+
+**Model tier: standard.**
 
 1. Toggle the repository **ON** at `https://zenodo.org/account/settings/github/` so GitHub installs the Zenodo webhook.
 2. Run the release script targeting the **exact Palomar-registered commit `A`**:
