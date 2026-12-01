@@ -11,6 +11,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import re
 import pathlib
 import sys
 
@@ -23,7 +24,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--record", action="store_true", help="Record Challenge.lean + comparator.json SHA-256 to .audit-pin")
     parser.add_argument("--auditor", default="", help="Auditor identifier (required with --record)")
-    parser.add_argument("--drafter", default="", help="Who or what drafted the statement (model or person)")
+    parser.add_argument("--drafter", default="", help="Who or what drafted the statement, model or person (required with --record)")
     parser.add_argument("--require", action="store_true", help="Fail if .audit-pin is missing")
     args = parser.parse_args()
 
@@ -44,11 +45,20 @@ def main() -> int:
         if not args.auditor.strip():
             print("error: --auditor is required with --record", file=sys.stderr)
             return 2
+        drafter = args.drafter.strip()
+        if not drafter:
+            print("error: --drafter is required with --record: name the model or person that wrote the statement", file=sys.stderr)
+            return 2
+        # Names are written loosely ("Opus 5.5", "claude-opus-5-5 (fresh context)"), so compare
+        # only letters and digits, and treat one name containing the other as the same model.
+        a, d = (re.sub(r"[^a-z0-9]", "", s.casefold()) for s in (args.auditor, drafter))
+        same = bool(a) and bool(d) and (a == d or (min(len(a), len(d)) >= 4 and (a in d or d in a)))
         payload = {
             "challenge_sha256": actual_challenge,
             "comparator_sha256": actual_comparator,
             "auditor": args.auditor.strip(),
-            **({"drafter": args.drafter.strip()} if args.drafter.strip() else {}),
+            "drafter": drafter,
+            "same_model_audit": same,
             "recorded_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         }
         pin_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -56,11 +66,13 @@ def main() -> int:
             f"Recorded audit pin: Challenge.lean ({actual_challenge[:12]}...) + "
             f"comparator.json ({actual_comparator[:12]}...) by {payload['auditor']}."
         )
-        drafter = args.drafter.strip()
-        if not drafter:
-            print("note: no --drafter given, so the pin cannot show that the auditor differed from the drafter.")
-        elif drafter.casefold() == args.auditor.strip().casefold():
-            print("WARNING: the drafter and the auditor are the same. This is a same-model audit: say so to the owner and in review.notes.")
+        if same:
+            print(
+                "WARNING: the drafter and the auditor look like the same model. This is recorded as a "
+                "same-model audit: say so to the owner and in review.notes. If they are in fact "
+                "different models, name them more exactly and record again.",
+                file=sys.stderr,
+            )
         return 0
 
     if not pin_path.is_file():

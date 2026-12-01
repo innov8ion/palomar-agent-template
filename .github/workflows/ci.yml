@@ -40,6 +40,10 @@ jobs:
         if: hashFiles('PalomarTemplate.lean') != ''
         run: ./test/check_lemma_test.sh
 
+      - name: Test the audit pin script (template repo only)
+        if: hashFiles('PalomarTemplate.lean') != ''
+        run: ./test/check_audit_pin_test.sh
+
       - name: Check canonical template sentinel surface (template repo only)
         if: hashFiles('PalomarTemplate.lean') != ''
         run: |

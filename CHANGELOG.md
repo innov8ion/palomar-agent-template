@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.1 — 2026-11-30
+
+Fixes from a third independent review, of the 0.13.0 fixes themselves. It found nothing blocking.
+
+- `scripts/check-audit-pin.py --record` now requires `--drafter`, compares the two names loosely, and records `same_model_audit` in `.audit-pin`; the warning goes to standard error. `AGENTS.md` and `README.md` show the full command. Existing pins stay valid.
+- `scripts/check-lemma.sh` rejects unknown options and declaration names given with `--build-only`, and explains a missing or malformed `comparator.json`, including `theorem_names` that is not a list.
+- `scripts/update-guidance.sh` accepts a template only in the form `OWNER/NAME`, with no `.` or `..` parts.
+- The statement auditor is told never to guess its own model name.
+- Tests: the stand-in for `lake` now records what it was asked to build and check, so a wrong module or a broken snippet fails a test; new cases for several declarations, a failing axiom report and the option errors; and a new `test/check_audit_pin_test.sh`, which also runs in the template's CI.
+
 ## 0.13.0 — 2026-11-30
 
 Fixes from two independent reviews, of 0.12.0 and then of this version's first build, carried out in a different harness by a different model family.

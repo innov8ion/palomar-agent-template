@@ -105,6 +105,7 @@ Table last checked 2026-11-30; the Antigravity row was reported from inside that
      ```bash
      python3 scripts/check-audit-pin.py --record --auditor "<auditor model/person>" --drafter "<model/person that wrote the statement>"
      ```
+     Both names are required. The script records a same-model audit when they look like the same model, and says so.
 
 ---
 

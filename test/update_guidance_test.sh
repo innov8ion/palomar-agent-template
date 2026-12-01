@@ -35,6 +35,7 @@ tree() { # dir version [guardrail] [stage5] [updates] [auditor] [invariants] [pr
   printf '%s\n' "${6:-audit strictly}" > "$1/.claude/agents/statement-auditor.md"
   printf 'prover %s\n' "$2" > "$1/.claude/agents/lean-prover.md"
   printf 'skill %s\n' "$2" > "$1/.agents/skills/x/SKILL.md"
+  mkdir -p "$1/.agents/rules"; printf 'pointer %s\n' "$2" > "$1/.agents/rules/lean.md"
   printf 'echo %s\n' "$2" > "$1/scripts/tool.sh"
 }
 
@@ -77,6 +78,18 @@ expect "only guidance paths in the commit" "$(cd "$work/r2" && git show --name-o
 shows "the changelog entry is printed" "change for 0.2.0"
 run "$work/r2" --source-dir "$work/t2"
 expect "second run is up to date" "$(commits "$work/r2")" 2
+
+#    A pointer file under .agents/rules is updated like any other guidance file.
+expect "a file under .agents/rules is updated" "$(cat "$work/r2/.agents/rules/lean.md")" "pointer 0.2.0"
+
+# 2b. A version file written with a leading "v" still gets the right changelog entries.
+repo "$work/r2v"
+(cd "$work/r2v" && printf 'v0.1.0\n' > .template-version && git commit -q -am "Initial commit, continued")
+(cd "$work/r2v" && git reset -q --soft HEAD~1 && git commit -q --amend -m "Initial commit")
+run "$work/r2v" --source-dir "$work/t2"
+expect "a version with a leading v is updated" "$(version "$work/r2v")" 0.2.0
+shows "its changelog output has the new entry" "change for 0.2.0"
+case "$out" in *"- first"*) bad "its changelog output stops at the old version" ;; *) ok "its changelog output stops at the old version" ;; esac
 
 # 3. --check writes nothing.
 repo "$work/r3"
@@ -233,8 +246,11 @@ run "$work/r14" --template owner/missing.git
 expect "an unreachable template exits 1" "$code" 1
 shows "an unreachable template is explained" "could not list the tags"
 expect "an unreachable template writes nothing" "$(version "$work/r14")" 0.1.0
-run "$work/r14" --template "not a repository"
-expect "a malformed template name exits 1" "$code" 1
+for name in "not a repository" "../evil" "owner/.." "./." "owner/name/extra" "/name" "owner/"; do
+  run "$work/r14" --template "$name"
+  expect "the template name '$name' exits 1" "$code" 1
+  shows "the template name '$name' is refused before any fetch" "must look like OWNER/NAME"
+done
 
 # 14. Asking GitHub for the template: a stand-in gh on the PATH.
 mkdir -p "$work/bin"
