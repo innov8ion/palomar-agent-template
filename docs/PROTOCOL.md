@@ -211,6 +211,7 @@ Do not run the template update before this stage, or while the submission waits 
    - Edit the Zenodo record metadata (without creating a new version) to add the Palomar registry URL (`https://palomar-registry.org/...`).
    - Add the **all-versions DOI** (concept DOI) to your ORCID record manually; double-check visibility (`Everyone`), contributor role, and citation formatting.
    - Commit the Palomar ID + Zenodo DOI badges/links to `README.md` in an untagged follow-up commit `B` on `main`.
+   - In the same commit, add the all-versions DOI to `CITATION.cff` as a top-level line: `doi: 10.5281/zenodo.NNNNNNN`. The release script prints that line. It is how GitHub's "Cite this repository" and any index of formalizations learn the DOI from the repository itself, which only its owner can write. Add it once; it stays right for later releases.
 4. **Optional Author Notification (Draft Only — Never Auto-Send):**
    - Keep `sources[].author_endorsement: not-contacted` in commit `A` if emailing after registration.
    - **Human-confirmed recipient required:** Never trust raw email regex matches from TeX source automatically. Confirm the submitter/corresponding author's address yourself — arXiv's **"view email"** link on the paper's abstract page (`https://arxiv.org/abs/<id>`) is the authoritative source for the submitter's address. (Running `draft-author-email.py` without `--to` prints unverified TeX matches with file and line numbers and stops.)

@@ -6,6 +6,9 @@ Fixed:
 - The update check ran before every stage, Stage 5 included. There it would add a guidance commit on top of commit `A`, the one already checked by CI and the preflight and about to be submitted. `A` itself would still be good, since every tool names it by its SHA, but the newest commit would no longer be the submitted one, which invites submitting the wrong SHA or running both checks again for nothing. The update is now held from the push of commit `A` until Palomar has registered it or the owner withdraws; the model check still runs. `--check`, which writes nothing, can still report that an update is waiting, and the hold ends early if a new commit is needed anyway.
 - Stage 4 said that anything changing after the checks makes a new commit `A`. It now says anything in the submission: the proofs, the statement, the metadata or the README.
 
+New:
+- Stage 6 adds the all-versions DOI to `CITATION.cff`, as a top-level `doi:` line, in the follow-up commit that already adds it to the README. The repository then names its own archived copy in a form a program can read, and GitHub's "Cite this repository" shows it. The release script prints the line.
+
 This changes how updates are run, so `./scripts/update-guidance.sh` stops for the owner (exit 3) before applying it.
 
 ## 0.14.0 — 2026-11-30

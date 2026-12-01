@@ -143,6 +143,9 @@ PY
     echo "  1. Edit the Zenodo record metadata (no new version) to add the Palomar URL."
     echo "  2. Add the all-versions DOI to ORCID manually and verify visibility, role, and citation format."
     echo "  3. Add the Palomar + Zenodo links to README.md in an untagged commit on main."
+    # The all-versions DOI is the second of the two just printed.
+    echo "  4. In the same commit, add this top-level line to CITATION.cff:"
+    echo "       doi: ${doi##* }"
     exit 0
   fi
   echo "  waiting... (${attempt}/18)"

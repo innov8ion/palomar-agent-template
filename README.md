@@ -61,7 +61,7 @@ Most people point an agent at this repository and let it follow `AGENTS.md` and 
     ```bash
     ./scripts/release.sh <owner>/<repo> v1.0.0 <40-char-commit-A>
     ```
-    Then add the Palomar URL to the Zenodo record's metadata (no new version), add the all-versions DOI to ORCID, and add the Palomar + Zenodo links to `README.md` in an untagged commit on `main`. Telling the paper's author is optional: `scripts/draft-author-email.py` writes a draft for you to send yourself.
+    Then add the Palomar URL to the Zenodo record's metadata (no new version), add the all-versions DOI to ORCID, and, in one untagged commit on `main`, add the Palomar + Zenodo links to `README.md` and the all-versions DOI to `CITATION.cff` as a top-level `doi:` line. Telling the paper's author is optional: `scripts/draft-author-email.py` writes a draft for you to send yourself.
 
 ## After a run: ask for a debrief
 
