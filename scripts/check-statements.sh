@@ -131,5 +131,8 @@ if diff -u --label "$challenge_mod" --label "$solution_mod" "$tmpdir/challenge.t
 else
   echo "FAIL: $challenge_mod and $solution_mod differ (see the diff above)." >&2
   echo "Restated definitions must live in one module, in the Challenge's order, with identical bodies." >&2
+  echo "If the source text is identical, the two files are being read differently: Lean can pick a" >&2
+  echo "different instance or notation for the same text when the imports differ. Compare the imports" >&2
+  echo "of the two files, and in Solution spell out the term the Challenge elaborates to." >&2
   exit 1
 fi

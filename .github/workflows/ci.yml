@@ -44,6 +44,10 @@ jobs:
         if: hashFiles('PalomarTemplate.lean') != ''
         run: ./test/check_audit_pin_test.sh
 
+      - name: Test the frozen-statement check (template repo only)
+        if: hashFiles('PalomarTemplate.lean') != ''
+        run: ./test/check_frozen_test.sh
+
       - name: Check canonical template sentinel surface (template repo only)
         if: hashFiles('PalomarTemplate.lean') != ''
         run: |
@@ -93,16 +97,35 @@ jobs:
             exit 1
           fi
 
-      - name: Check README links to Palomar submission form
+      # The template's README sends a submitter to the form. A formalization's own README
+      # need not, so this half runs in the template repository only.
+      - name: Check README links to Palomar submission form (template repo only)
+        if: hashFiles('PalomarTemplate.lean') != ''
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          form = "https://submit.palomar-registry.org/"
+          if form not in pathlib.Path("README.md").read_text(encoding="utf-8"):
+              raise SystemExit(f"README.md: does not send a submitter to {form}")
+          PY
+
+      - name: Reject the template's README (derived repositories)
+        if: hashFiles('PalomarTemplate.lean') == ''
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          lines = [l.strip() for l in pathlib.Path("README.md").read_text(encoding="utf-8").splitlines()]
+          if "# palomar-agent-template" in lines or "## Quickstart (creating a new formalization)" in lines:
+              raise SystemExit("README.md is still the template's. Replace it with one for this formalization (docs/PROTOCOL.md, Stage 4).")
+          PY
+
+      - name: Reject the retired submission form address
         run: |
           python3 - <<'PY'
           import pathlib, re, subprocess
           form = "https://submit.palomar-registry.org/"
           retired = re.compile(r"PalomarSubmission/issues/new")
           failed = False
-          if form not in pathlib.Path("README.md").read_text(encoding="utf-8"):
-              print(f"README.md: does not send a submitter to {form}")
-              failed = True
           tracked = subprocess.check_output(["git", "ls-files", "*.md"], text=True).splitlines()
           for rel in sorted(tracked):
               document = pathlib.Path(rel)

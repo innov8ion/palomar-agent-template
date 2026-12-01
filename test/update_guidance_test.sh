@@ -36,6 +36,8 @@ tree() { # dir version [guardrail] [stage5] [updates] [auditor] [invariants] [pr
   printf 'prover %s\n' "$2" > "$1/.claude/agents/lean-prover.md"
   printf 'skill %s\n' "$2" > "$1/.agents/skills/x/SKILL.md"
   mkdir -p "$1/.agents/rules"; printf 'pointer %s\n' "$2" > "$1/.agents/rules/lean.md"
+  printf 'playbook %s\n' "$2" > "$1/docs/COMPUTATIONAL-PROOFS.md"
+  printf 'not guidance %s\n' "$2" > "$1/docs/NOTES.md"
   printf 'echo %s\n' "$2" > "$1/scripts/tool.sh"
 }
 
@@ -74,13 +76,15 @@ expect "new guidance file added" "$(cat "$work/r2/.claude/agents/new-role.md" 2>
 expect "guidance file the template dropped is removed" "$([ -e "$work/r2/.claude/rules/old.md" ] && echo present || echo gone)" gone
 expect "a script is never copied" "$(cat "$work/r2/scripts/tool.sh")" "echo 0.1.0"
 expect "unrelated work is left uncommitted" "$(cd "$work/r2" && git status --porcelain)" "?? notes.txt"
-expect "only guidance paths in the commit" "$(cd "$work/r2" && git show --name-only --format= HEAD | grep -vcE '^(AGENTS\.md|CHANGELOG\.md|\.template-version|docs/PROTOCOL\.md|\.claude/|\.agents/)')" 0
+expect "only guidance paths in the commit" "$(cd "$work/r2" && git show --name-only --format= HEAD | grep -vcE '^(AGENTS\.md|CHANGELOG\.md|\.template-version|docs/PROTOCOL\.md|docs/COMPUTATIONAL-PROOFS\.md|\.claude/|\.agents/)')" 0
 shows "the changelog entry is printed" "change for 0.2.0"
 run "$work/r2" --source-dir "$work/t2"
 expect "second run is up to date" "$(commits "$work/r2")" 2
 
 #    A pointer file under .agents/rules is updated like any other guidance file.
 expect "a file under .agents/rules is updated" "$(cat "$work/r2/.agents/rules/lean.md")" "pointer 0.2.0"
+expect "the computational-proofs playbook is updated" "$(cat "$work/r2/docs/COMPUTATIONAL-PROOFS.md")" "playbook 0.2.0"
+expect "another file under docs is never touched" "$(cat "$work/r2/docs/NOTES.md")" "not guidance 0.1.0"
 
 # 2b. A version file written with a leading "v" still gets the right changelog entries.
 repo "$work/r2v"
