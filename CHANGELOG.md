@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.14.0 — 2026-11-30
+
+Lessons from the first formalization to run the whole template, gathered in a debrief from its agent and an independent review of that debrief.
+
+Fixes for things that could not work:
+- `.github/workflows/palomar-preflight.yml` could not pass as shipped: Palomar's submission job requires a 12-character `request_id` and its render job a 32-character one, and the workflow sent the same value to both. It now derives the render job's id. Found by the first repository to run the preflight, and fixed there first; this is the same change.
+- Nothing told the agent to write the README, and CI required a link in it that only the template's own README needs. Stage 4 now starts with the README; CI rejects a repository whose README is still the template's, and asks for the submission-form link only in the template repository.
+- Lean can read the same statement differently under the proof's imports. Stage 2 now checks statement parity with the proof's real imports before the audit, and `scripts/check-statements.sh` explains this cause when the text is identical.
+
+New:
+- `scripts/check-frozen.py <freeze-commit>` confirms that no statement or definition fixed at the interface freeze has changed, nor the `namespace`, `variable`, `open`, notation and instance lines above it, while allowing new helper lemmas. Run after each prover. It compares source text, and its header says what that cannot see. Tests in `test/check_frozen_test.sh`, which runs in the template's CI.
+- `docs/COMPUTATIONAL-PROOFS.md`: how to build a proof that rests on a large computation. The Stage 3 checklist moved there, with what the first such run learned about checker pitfalls, kernel speed, memory and imports.
+- Stage 4 ends with a debrief the agent offers the owner: three questions about what the template helped with and where it failed.
+
+Clarified:
+- An update brings guidance, not scripts or workflows: a script or option the guidance names may be missing from an older repository, which is not a failure. An update does not reopen a gate that has been passed.
+- Commit `A` is the last commit, with everything verified on it; any later change makes a new `A`.
+- Where checkers and generated data go; one tamper test for each certificate checker; `status.sorry_count` is for the submitted state; scratch work goes outside the repository, not only in `/tmp`; quick checks need no helper; longer shell work goes in a `bash` script file.
+- The estimate for a hosted runner uses a factor of 2, as a rough rule of thumb.
+- A second audit by another model family is skipped when the tool would use a light or legacy model, and a refusal caused by the tool's own settings is reported as a settings problem.
+- Stage 4 says how to read a failed preflight: a failure while the job is setting up is not a result, so dispatch again on the same commit and change nothing; a failure in a checking step is a result.
+
+Repositories created before this version keep their old scripts and workflows. Stage 4 tells them to copy the corrected preflight workflow.
+
 ## 0.13.1 — 2026-11-30
 
 Fixes from a third independent review, of the 0.13.0 fixes themselves. It found nothing blocking.

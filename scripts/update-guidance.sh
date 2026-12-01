@@ -30,7 +30,7 @@ export LC_ALL=C
 # not a defence against a hostile template: guidance is instructions, and any of it can
 # steer an agent. That defence is the template repository protecting its version tags.
 
-ALLOW_RE='^(AGENTS\.md|CLAUDE\.md|GEMINI\.md|CHANGELOG\.md|\.template-version|docs/PROTOCOL\.md|\.claude/agents/[^/]+\.md|\.claude/rules/[^/]+\.md|\.agents/rules/[^/]+\.md|\.agents/skills/[^/]+/SKILL\.md)$'
+ALLOW_RE='^(AGENTS\.md|CLAUDE\.md|GEMINI\.md|CHANGELOG\.md|\.template-version|docs/PROTOCOL\.md|docs/COMPUTATIONAL-PROOFS\.md|\.claude/agents/[^/]+\.md|\.claude/rules/[^/]+\.md|\.agents/rules/[^/]+\.md|\.agents/skills/[^/]+/SKILL\.md)$'
 COMMIT_PREFIX='Update template guidance to '
 
 usage() { sed -n '5,31p' "$0" >&2; exit 1; }

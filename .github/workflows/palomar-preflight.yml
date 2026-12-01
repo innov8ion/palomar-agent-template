@@ -28,6 +28,7 @@ jobs:
     outputs:
       challenge_sha256: ${{ steps.info.outputs.challenge_sha256 }}
       options_json: ${{ steps.info.outputs.options_json }}
+      render_request_id: ${{ steps.info.outputs.render_request_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -62,6 +63,13 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"challenge_sha256={digest}\n")
               out.write(f"options_json={options}\n")
+              # The pinned render-challenge.yml requires a 32-hex request_id, while
+              # submission.yml requires exactly 12 characters. Derive the render id
+              # deterministically from the 12-hex one: the same 12 characters followed by
+              # the first 20 hex digits of their SHA-256.
+              render_id = req_id + hashlib.sha256(req_id.encode()).hexdigest()[:20]
+              assert re.fullmatch(r"[0-9a-f]{32}", render_id)
+              out.write(f"render_request_id={render_id}\n")
           PY
 
   palomar-submission-preflight:
@@ -88,7 +96,7 @@ jobs:
       commit: ${{ inputs.commit }}
       pipeline_commit: 351a8fde2398f75215fc3e4ada37061d0ef4f151
       challenge_sha256: ${{ needs.prepare-preflight.outputs.challenge_sha256 }}
-      request_id: ${{ inputs.request_id }}
+      request_id: ${{ needs.prepare-preflight.outputs.render_request_id }}
       execution_profile: palomar-standard-v1
       challenge_path: Challenge.lean
       solution_path: Solution.lean

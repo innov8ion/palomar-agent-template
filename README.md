@@ -40,8 +40,8 @@ Most people point an agent at this repository and let it follow `AGENTS.md` and 
    ```bash
    python3 scripts/check-audit-pin.py --record --auditor "<the model or person that audited>" --drafter "<the model or person that wrote the statement>"
    ```
-6. Prove the theorem across `MyTheoremName/Basic.lean`, `MyTheoremName/Lemmas/*.lean` and `Solution.lean`. A lemma is done when `./scripts/check-lemma.sh <Module> <Decl...>` passes for it. Scripts that generate data a proof relies on go in `tools/`.
-7. Run the full local verification suite before pushing:
+6. Prove the theorem across `MyTheoremName/Basic.lean`, `MyTheoremName/Lemmas/*.lean` and `Solution.lean`. A lemma is done when `./scripts/check-lemma.sh <Module> <Decl...>` passes for it, and `python3 scripts/check-frozen.py <freeze-commit>` shows that no statement fixed at the freeze has changed. Scripts that generate data a proof relies on go in `tools/`.
+7. Replace this README with one for your formalization (CI rejects the template's), then run the full local verification suite before pushing:
    ```bash
    python3 scripts/check-lean-sources.py
    ruby scripts/validate-formalization.rb
@@ -63,14 +63,19 @@ Most people point an agent at this repository and let it follow `AGENTS.md` and 
     ```
     Then add the Palomar URL to the Zenodo record's metadata (no new version), add the all-versions DOI to ORCID, and add the Palomar + Zenodo links to `README.md` in an untagged commit on `main`. Telling the paper's author is optional: `scripts/draft-author-email.py` writes a draft for you to send yourself.
 
+## After a run: ask for a debrief
+
+One debrief from an agent that has done the work finds problems that no review of the text does. At the end of Stage 4 the agent offers one; the questions are in `docs/PROTOCOL.md` (Stage 4, Debrief). If you maintain or use this template, send what it says to the template's maintainers.
+
 ## Keeping the guidance current
 
-The rules in `AGENTS.md` and `docs/PROTOCOL.md` improve after a repository is created. `./scripts/update-guidance.sh` refreshes them from the template's latest version tag. It changes guidance files only, commits them on their own, and stops for your approval when an update changes the invariants, how updates are run, the submission and release rules, or the statement auditor's instructions, or when it would overwrite guidance you edited or bring back guidance you deleted. `.template-version` records which version a repository has, and `CHANGELOG.md` says what changed.
+The rules in `AGENTS.md` and `docs/PROTOCOL.md` improve after a repository is created. `./scripts/update-guidance.sh` refreshes them from the template's latest version tag. It changes guidance files only, never scripts or workflows, so a repository's scripts stay as they were when it was created; commits them on their own, and stops for your approval when an update changes the invariants, how updates are run, the submission and release rules, or the statement auditor's instructions, or when it would overwrite guidance you edited or bring back guidance you deleted. `.template-version` records which version a repository has, and `CHANGELOG.md` says what changed.
 
 ## Documentation
 
 - [`AGENTS.md`](AGENTS.md) — The rules every agent follows, in any harness.
 - [`docs/PROTOCOL.md`](docs/PROTOCOL.md) — The six-stage runbook, from choosing a paper to the release.
+- [`docs/COMPUTATIONAL-PROOFS.md`](docs/COMPUTATIONAL-PROOFS.md) — For proofs that rest on a large computation.
 - [`.claude/rules/lean.md`](.claude/rules/lean.md) and [`.claude/agents/`](.claude/agents/) — Lean rules and role briefs for helper agents.
 - [`.agents/skills/arxiv-to-palomar/SKILL.md`](.agents/skills/arxiv-to-palomar/SKILL.md) — The workflow as an agent skill.
 - [`CHANGELOG.md`](CHANGELOG.md) — What changed in each template version.
