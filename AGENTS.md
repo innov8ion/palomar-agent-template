@@ -15,7 +15,7 @@ Binding Palomar requirements live upstream — always defer to them and to the v
 
 ## Hard Repository Invariants
 
-1. **Module system & zero stray `.lean` files:** Every committed `.lean` file must start with `module` (doc comments go *after* `module`). Never leave scratch `.lean` files inside the repository — `scripts/check-lean-sources.py` walks the working tree including gitignored files. Use `lake env lean --stdin` for `#check`/`exact?`, and `/tmp` for Python/scratch scripts.
+1. **Module system & zero stray `.lean` files:** Every committed `.lean` file must start with `module` (doc comments go *after* `module`). Never leave scratch `.lean` files inside the repository — `scripts/check-lean-sources.py` walks the working tree including gitignored files. Use `lake env lean --stdin` for `#check`/`exact?`, and `/tmp` for throwaway Python/scratch scripts. Scripts that generate data a proof relies on are not scratch: they belong in `tools/` (see invariant 9).
 2. **Challenge/Solution parity (`<Name>/Defs.lean`):** Put EVERY custom definition restated in `Challenge.lean` into the single module `<Name>/Defs.lean`, in the **exact same declaration order** as `Challenge.lean`. Put proofs only in `Basic.lean` and `Lemmas/*.lean`. Verify parity locally with `./scripts/check-statements.sh`.
 3. **Audit pin on `Challenge.lean` + `comparator.json`:** After Statement Audit passes, pin both files with `python3 scripts/check-audit-pin.py --record --auditor "..."`. Never edit `Challenge.lean` or `comparator.json` without re-auditing and updating `.audit-pin`.
 4. **Non-vacuity sanity check:** Every formalization must include a theorem in `<Name>/Basic.lean` proving that the main theorem's hypotheses are simultaneously satisfiable.
@@ -23,6 +23,12 @@ Binding Palomar requirements live upstream — always defer to them and to the v
 6. **No unlinked run-specific kernel claims:** Never claim a specific run passed external kernels in `README.md`, `docs/`, or Lean comments unless linked to an explicit GitHub Actions run URL, and never put one-run kernel results in `formalization.yaml`, `.zenodo.json`, or `CITATION.cff` (`python3 scripts/lint-claims.py`).
 7. **Authoritative `DONE` gate:** Never treat `lake env lean` exit 0 as proof of completion (it reads stale `.olean`s and allows `sorry`). A module/lemma is `DONE` ONLY when the Orchestrator runs `./scripts/check-lemma.sh <Module> <Decl...>` and it passes (`lake build` + zero `sorry` warnings + `#print axioms` restricted to `propext`, `Classical.choice`, `Quot.sound`).
 8. **No unproved results as hypotheses:** Never state a result the paper proves, in particular one established by computation, as a hypothesis of the main theorem. If part of the paper is out of reach, narrow the claim and say so in `status.scope` and `fidelity.divergences`.
+9. **Computational proofs:** When a proof checks a large computation in the kernel:
+   - State `Challenge.lean` in Mathlib's own terms (`Matrix`, `Submodule`, `Module.finrank`, `Matrix.rank`, `ZMod`). Fast encodings such as bitmasks appear only in proofs, each with a proved lemma linking it to the Mathlib meaning.
+   - Prove every pruning step sound: whatever it discards provably cannot satisfy the claim. Agreeing with the paper's counts is a sanity check, not a proof.
+   - Derive in Lean every piece of data the checked statements are about (cases, clause sets, subspaces, representatives), or prove supplied data equal to its definition. Certificates such as search traces may be supplied, because the kernel checks them.
+   - Prove each certificate checker sound, and commit a tamper test as a theorem: the checker rejects a certificate with one changed bit. A theorem stays true on every run, unlike a note that a test once passed.
+   - Commit the generators to `tools/` with the exact command that regenerates every data file, and pin their inputs.
 
 ## Swarm Coordination Protocol
 

@@ -17,7 +17,8 @@ Compare `Challenge.lean`, `<Name>/Defs.lean`, `comparator.json`, and `formalizat
 2. **Vacuity & degeneracy:** Could the hypotheses be mutually contradictory or trivially satisfied? Verify that `<Name>/Basic.lean` contains a non-vacuity / satisfiability sanity theorem. FAIL any hypothesis that assumes a result the paper proves (for example the outcome of its computer search) instead of proving it.
 3. **Lean arithmetic & coercion traps:** Check for natural-number truncation (`/`), saturating subtraction (`-`), `Real.log 0 = 0`, `0 / 0 = 0`, `sInf ∅ = 0`, or `ZMod 0 = ℤ`.
 4. **Palomar statement rules:** Confirm `Challenge.lean` starts with `module`, stays concise (target ≤ 300 lines / 32 KiB), imports only Lean core / allowlisted Mathlib / Tau Ceti / CSLib, avoids section `variable`s that hide conditional hypotheses, and keeps custom definitions minimal and identical in order to `<Name>/Defs.lean`.
-5. **Metadata honesty:** Check `formalization.yaml` (`sources` arXiv version pin, `status.scope`, `fidelity.divergences`, no unlinked run-specific kernel claims).
+5. **Computational proofs (if any):** FAIL a `Challenge.lean` that states the claim through an encoding (bitmasks, lists, custom record types) where a Mathlib notion exists, or that takes computed data as given rather than defining it. Note in the report whether the generators are committed to `tools/` with a regeneration command.
+6. **Metadata honesty:** Check `formalization.yaml` (`sources` arXiv version pin, `status.scope`, `fidelity.divergences`, no unlinked run-specific kernel claims).
 
 ## Output Format
 

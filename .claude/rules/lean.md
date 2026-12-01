@@ -12,5 +12,6 @@ paths:
 - Never use `sorry` (except deliberate placeholders in `Challenge.lean`), `axiom`, `native_decide` or `bv_decide` (both rely on `Lean.ofReduceBool`). Ordinary `decide` is fine.
 - State conditional hypotheses explicitly per theorem (or bundled typeclass), never via `axiom` or section `variable`s.
 - Never state a result the paper proves, such as the outcome of a computer search, as a hypothesis. Narrow the claim instead and record it in `fidelity.divergences`.
+- In computational proofs, keep `Challenge.lean` in Mathlib's terms and confine encodings (bitmasks, lists) to proofs, each linked to its Mathlib meaning by a proved lemma. Split large `decide +kernel` checks across several theorems so memory stays bounded. See invariant 9 in `AGENTS.md`.
 - Never create scratch `.lean` files inside the repository (even if gitignored, `scripts/check-lean-sources.py` walks the working tree). Use `lake env lean --stdin` for quick `#check` / `exact?` probes.
 - Verify completion via `./scripts/check-lemma.sh <Module> <Decl...>` — never rely on `lake env lean` exit code alone.

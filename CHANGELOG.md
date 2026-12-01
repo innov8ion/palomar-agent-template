@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 — 2026-11-30
+
+- The Stage 2 feasibility test now times a NanoDa replay of the heaviest slice as well as Lean's kernel, and compares the estimate with CI's 60-minute build-and-verify limit. It continues on its own when the estimate uses at most half the limit, and stops for the owner only when it fails or is borderline.
+- New invariant for computational proofs: statements in Mathlib's terms with encodings only in proofs, proved-sound pruning, data derived in Lean, sound certificate checkers with a tamper test committed as a theorem, and generators committed to `tools/` with a regeneration command. The statement auditor checks the statement-side rules.
+
 ## 0.3.0 — 2026-11-30
 
 - Stage 1 adds a computation check: list proof steps that rest on computation, judge whether the kernel can check them without `native_decide` or `bv_decide`, and plan a time-boxed feasibility test where doubtful (run first in Stage 2).
