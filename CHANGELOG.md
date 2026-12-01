@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0 — 2026-11-30
+
+- Model check at the start of each stage: every stage names the tier it needs; the agent says which harness and model it is on, asks the owner to switch only when they differ (naming the exact model and setting from a dated table), and records which model did which stage for `formalization.yaml`.
+- `scripts/update-guidance.sh` performs the template update the same way every time: latest `vX.Y.Z` tag, guidance files only, its own commit, and exit code 3 with the difference when the owner must see it first. `test/update_guidance_test.sh` covers it offline.
+- Feasibility lessons from a real run: NanoDa's memory grows across theorems and is not bounded by splitting them; the CI job checks in Lean's kernel twice; and one time-boxed optimization pass is recommended before the fallback when specific reductions can be named.
+
 ## 0.7.0 — 2026-11-30
 
 - Feasibility is judged against the real limits, read rather than remembered: Palomar's pinned `verification-profile.json` for time and memory, and this repository's own CI job limit, which the owner can raise. Three outcomes: fits; fits Palomar but needs the owner's yes to raise the CI limit; or the Gate 1 fallback.
