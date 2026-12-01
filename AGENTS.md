@@ -5,15 +5,9 @@ Canonical rules for **any** coding agent harness (Claude Code, Codex, Antigravit
 - **Portable role briefs:** Any harness spawning subagents should reuse the plain-Markdown role prompts in `.claude/agents/` (`statement-auditor.md`, `mathlib-scout.md`, `computational-skeptic.md`, `lean-prover.md`).
 - **Cross-harness local guard:** Run `./scripts/install-git-hooks.sh` once after cloning so Git enforces `.audit-pin`, Lean module headers, and claim linting regardless of which harness commits.
 
-## Template Updates (Start of Every Stage)
+## Template Updates
 
-Guidance improves after a repository is created from this template, so check for updates before starting each stage. The owner should never have to ask.
-
-1. Find the template this repository was created from: `gh repo view --json templateRepository -q '.templateRepository | "\(.owner.login)/\(.name)"'`. If that prints nothing (this is the template itself, or a fork), skip this section.
-2. Read the template's version: `gh api repos/<template>/contents/.template-version -q .content | base64 -d`. If it is not newer than the local `.template-version`, stop here.
-3. Replace these guidance files with the template's `main` versions, adding any new file under these paths and removing any the template removed: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/PROTOCOL.md`, `.claude/agents/*.md`, `.claude/rules/*.md`, `.agents/skills/*/SKILL.md`, `CHANGELOG.md`, `.template-version`. Never touch anything else: no scripts, workflows, settings, hooks, Lean files, metadata, or vendored files.
-4. If one of those files was edited in this repository after it was created (beyond earlier template updates), show the owner the difference instead of overwriting it.
-5. Commit the update on its own (`Update template guidance to <version>`), read the new `CHANGELOG.md` entries, and tell the owner in one line which rules changed. Then follow the updated guidance; if a new rule applies to work already done, say what has to be redone.
+Before starting each stage, run the template-update check in `docs/PROTOCOL.md` (Before Every Stage). It refreshes these guidance files from the latest tagged version of the template this repository was created from, so the owner never has to ask.
 
 ## Authoritative Upstream Policy (Never Paraphrase)
 
@@ -32,13 +26,8 @@ Binding Palomar requirements live upstream — always defer to them and to the v
 5. **Toolchain parity:** `lean-toolchain` must match `.lake/packages/mathlib/lean-toolchain` exactly (`./scripts/check-toolchain-sync.sh`).
 6. **No unlinked run-specific kernel claims:** Never claim a specific run passed external kernels in `README.md`, `docs/`, or Lean comments unless linked to an explicit GitHub Actions run URL, and never put one-run kernel results in `formalization.yaml`, `.zenodo.json`, or `CITATION.cff` (`python3 scripts/lint-claims.py`).
 7. **Authoritative `DONE` gate:** Never treat `lake env lean` exit 0 as proof of completion (it reads stale `.olean`s and allows `sorry`). A module/lemma is `DONE` ONLY when the Orchestrator runs `./scripts/check-lemma.sh <Module> <Decl...>` and it passes (`lake build` + zero `sorry` warnings + `#print axioms` restricted to `propext`, `Classical.choice`, `Quot.sound`).
-8. **No unproved results as hypotheses:** Never state a result the paper proves, in particular one established by computation, as a hypothesis of the main theorem. If part of the paper is out of reach, narrow the claim and say so in `status.scope` and `fidelity.divergences`.
-9. **Computational proofs:** When a proof checks a large computation in the kernel:
-   - State `Challenge.lean` in Mathlib's own terms (`Matrix`, `Submodule`, `Module.finrank`, `Matrix.rank`, `ZMod`). Fast encodings such as bitmasks appear only in proofs, each with a proved lemma linking it to the Mathlib meaning.
-   - Prove every pruning step sound: whatever it discards provably cannot satisfy the claim. Agreeing with the paper's counts is a sanity check, not a proof.
-   - Derive in Lean every piece of data the checked statements are about (cases, clause sets, subspaces, representatives), or prove supplied data equal to its definition. Certificates such as search traces may be supplied, because the kernel checks them.
-   - Prove each certificate checker sound, and commit a tamper test as a theorem: the checker rejects a certificate with one changed bit. A theorem stays true on every run, unlike a note that a test once passed.
-   - Commit the generators to `tools/` with the exact command that regenerates every data file, and pin their inputs.
+8. **No unproved results as hypotheses:** Never state a result the paper proves, in particular one established by computation, as a hypothesis of the main theorem. A result the paper cites from other work, and Mathlib lacks, may be an explicit hypothesis only if the owner agreed at Gate 1 and `status.scope` and `fidelity.divergences` advertise the theorem as conditional. If part of the paper is out of reach, narrow the claim and say so there.
+9. **Computational proofs:** When the kernel checks a large computation, state `Challenge.lean` with Mathlib's own notions, prove every reduction and checker sound, derive the data in Lean, and commit the generators to `tools/`. Follow the checklist in `docs/PROTOCOL.md` (Stage 3).
 
 ## Swarm Coordination Protocol
 
@@ -48,14 +37,13 @@ Right-size parallelism to the theorem:
 
 Each extra agent multiplies usage, so fan out parallel provers only at Tier 2.
 
-**Model tiers (any harness).** Choose models by what checks the work. Lean's kernel checks every proof, so a weaker model on proofs costs time, never correctness; nothing but the Statement Audit checks a statement.
-- **Strongest** (the harness's most capable model): the Orchestrator, which writes the Gate 1 plan, runs the feasibility test and authors `Challenge.lean`, `<Name>/Defs.lean` and `formalization.yaml`; the Statement Auditor; and Lean Provers on hard lemmas.
-- **Standard** (the harness's default model): Lean Provers on routine lemmas, the Mathlib Scout and the Computational Skeptic.
-- Record each lemma's tier on `.swarm/BOARD.md`. A lemma that reaches `DEAD END` is retried once on the strongest model before its approach changes.
-- Each role brief in `.claude/agents/` states its tier. Claude Code reads the brief's `model:` line; in other harnesses, pick the model by tier when starting the role.
+**Model tiers (any harness).** Choose models by what checks the work: Lean's kernel checks every proof, so a weaker model there costs time, never correctness, while nothing but the Statement Audit checks a statement.
+- **Strongest:** the Orchestrator (Gate 1 plan, feasibility test, `Challenge.lean`, `<Name>/Defs.lean`, `formalization.yaml`), the Statement Auditor, and Lean Provers on hard lemmas.
+- **Standard:** Lean Provers on routine lemmas, the Mathlib Scout and the Computational Skeptic.
+- Record each lemma's tier on `.swarm/BOARD.md`, and retry a `DEAD END` once on the strongest model before changing its approach. Role briefs state their tier; Claude Code also reads their `model:` line.
 
 Five mandatory rules:
-1. **Gate 1 — Prior-work and computation check:** Before writing Lean, check GitHub, the paper's own repo, `formal-conjectures`, and Palomar's `recent.json` so we do not duplicate an existing formalization. Flag any proof step that rests on computation the kernel may not be able to check, and give the owner one recommendation with a fallback (`docs/PROTOCOL.md`, Stage 1).
+1. **Gate 1 — Prior-work and foundations check:** Before writing Lean, check GitHub, the paper's own repo, `formal-conjectures`, and Palomar's `recent.json` so we do not duplicate an existing formalization. Then list what the proof rests on (computation, cited results, theory Mathlib lacks) and give the owner one recommendation with a fallback (`docs/PROTOCOL.md`, Stage 1).
 2. **Cross-family Statement Audit:** Prefer cross-model auditing using two **different model families** (e.g. Claude ↔ Gemini ↔ OpenAI ↔ Grok). The auditor is **read-only** and returns its report; the Orchestrator records it in `formalization.yaml`. When the owner has to run the auditor in another agent, hand them a ready-to-paste prompt and say how to bring the reply back (`docs/PROTOCOL.md`, Stage 2).
 3. **Interface freeze before fan-out:** Freeze `<Name>/Defs.lean` and the `sorry`d skeleton (`Basic.lean`, `Lemmas/*.lean`, `Solution.lean`), confirm `lake build` and `./scripts/check-statements.sh` pass, and only then fan out `Lean Prover` workers.
 4. **Skeptic-before-prover:** Test non-trivial intermediate claims — including the paper's own intermediate inequalities — using Python exact arithmetic (`fractions`) in `/tmp` before formalizing them in Lean.
