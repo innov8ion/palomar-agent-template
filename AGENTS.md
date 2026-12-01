@@ -9,6 +9,10 @@ Canonical rules for **any** coding agent harness (Claude Code, Codex, Antigravit
 
 Before starting each stage, run `./scripts/update-guidance.sh`, then the model check (`docs/PROTOCOL.md`, Before Every Stage). The script refreshes these guidance files from the latest tagged version of the template this repository was created from, and stops for the owner when an update touches the submission and release rules. The owner never has to ask for either.
 
+## Owner Decisions
+
+When a decision is the owner's, ask one question at a time, after the report and not inside it. Use your harness's question tool if it has one, with the recommended option first. Otherwise end with the question on its own line, followed by lettered choices, recommended first, so the owner can answer with a letter. This is about how to ask, not how often: never turn a status report into a question, and never ask what the protocol lets you decide.
+
 ## Authoritative Upstream Policy (Never Paraphrase)
 
 Binding Palomar requirements live upstream — always defer to them and to the vendored scripts rather than memory:
