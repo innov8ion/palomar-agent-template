@@ -1,6 +1,6 @@
 # 6-Stage Formalization & Publishing Protocol
 
-Detailed operational runbook for `palomar-agent-template`. Agents should read only the stage they are currently executing.
+Detailed operational runbook for `palomar-agent-template`. Agents should read only the stage they are currently executing, after the template-update check in `AGENTS.md` (Template Updates).
 
 ---
 

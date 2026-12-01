@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0 — 2026-11-30
+
+- Template updates without the owner asking: at the start of every stage, the agent finds the template its repository was created from (GitHub records it), compares `.template-version`, and if the template is newer refreshes only the guidance files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/PROTOCOL.md`, role briefs, rules, skill, changelog), commits that on its own, and says in one line what changed. Scripts, workflows, settings, Lean files, metadata and vendored files are never touched; locally edited guidance is shown to the owner instead of overwritten.
+
 ## 0.5.0 — 2026-11-30
 
 - Cross-family Statement Audit hand-off: the drafting agent writes a ready-to-paste auditor prompt to `.swarm/audit-prompt.md` (repository path, role file, every file and `.tex` path, output format), names which agents count as a different model family, and asks the owner to paste the auditor's reply back. Without another family, a fresh-context subagent runs the audit and it is recorded as same-family. The auditor role states it never writes when started from a pasted prompt.
