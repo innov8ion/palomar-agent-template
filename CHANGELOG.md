@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.14.1 — 2026-11-30
+## 0.14.1 — 2026-12-01
 
 Fixed:
 - The update check ran before every stage, Stage 5 included. There it would add a guidance commit on top of commit `A`, the one already checked by CI and the preflight and about to be submitted. `A` itself would still be good, since every tool names it by its SHA, but the newest commit would no longer be the submitted one, which invites submitting the wrong SHA or running both checks again for nothing. The update is now held from the push of commit `A` until Palomar has registered it or the owner withdraws; the model check still runs. `--check`, which writes nothing, can still report that an update is waiting, and the hold ends early if a new commit is needed anyway.
