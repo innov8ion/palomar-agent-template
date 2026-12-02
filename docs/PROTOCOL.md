@@ -8,6 +8,11 @@ Detailed operational runbook for `palomar-agent-template`. Agents should read on
 
 Guidance improves after a repository is created from this template. Check before starting each stage; the owner should never have to ask.
 
+**Not while a commit is waiting to be registered.** From the moment commit `A` is pushed in Stage 4 until Palomar has registered it, do not run the update; the model check still runs. The preflight, the submission and the release each name `A` by its full SHA, so a guidance commit on top would not undo `A`. The hold keeps the newest commit and the submitted commit the same one, so that nobody submits the wrong SHA or runs CI and the preflight again for nothing.
+- To tell the owner an update is waiting, run `./scripts/update-guidance.sh --check`, which writes nothing.
+- The hold ends at registration, or when the owner withdraws or gives up the submission. The check before Stage 6 runs as usual: the release targets `A` by its SHA, and later commits do not disturb it.
+- It also ends when a new commit is needed anyway, because Palomar asks for changes (Stage 5, step 3) or a check has to be redone. Run the update first, so that the new `A` is verified with it.
+
 Run `./scripts/update-guidance.sh`. It finds the template this repository was created from, takes its latest `vX.Y.Z` tag (never the tip of `main`), and replaces only the guidance files: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/PROTOCOL.md`, `docs/COMPUTATIONAL-PROOFS.md`, `.claude/agents/*.md`, `.claude/rules/*.md`, `.agents/rules/*.md`, `.agents/skills/*/SKILL.md`, `CHANGELOG.md`, `.template-version`. It never touches scripts, workflows, settings, hooks, Lean files, metadata, or vendored files.
 
 - **Exit 0:** up to date, or updated and committed on its own. Tell the owner in one line which rules changed, from the changelog entries it prints. Finished work stands; say what has to be redone only where the changelog reports a correctness problem in a step already done (see below).
@@ -57,7 +62,7 @@ Table last checked 2026-11-30; the Antigravity row was reported from inside that
    - **Results cited from other work:** find each in Mathlib and name the declaration. One that Mathlib lacks must be proved here, at an estimated cost, or, if it is a standard published theorem, proposed to the owner as an explicit hypothesis of a theorem advertised as conditional.
    - **Definitions and theory Mathlib lacks:** estimate what must be built before the statement can be written.
 4. **Human Gate 1:** Give the owner one recommendation they can accept with a yes:
-   - the exact theorem(s) to formalize, and anything left as a stretch goal;
+   - the exact theorem(s) to formalize, and anything left as a stretch goal. The recommended result must itself meet Palomar's two research-interest tests (PalomarPolicy `CONTRIBUTING.md`, section 1, "Decide whether the result is suitable"; read it, do not rely on memory): failing either leads to `rejected`, however hard the Lean was. This matters most when formalizing only part of a paper;
    - what step 3 found: any feasibility test with its time box, and any cited result proposed as a hypothesis;
    - the paper's profile and the model plan that follows from it (Model Check, item 2);
    - the author identity. When it is already on record (your harness's memory of this owner, or an earlier formalization the owner points to), one line: the name, and whether an ORCID is on file. Otherwise, take the name from `git config user.name`, ask for an ORCID and an affiliation (both optional), and show the exact lines that will go into the three metadata files (their forms are in Stage 2, step 3), because splitting a name into given and family names is a guess the owner should see once;
@@ -93,7 +98,7 @@ Table last checked 2026-11-30; the Antigravity row was reported from inside that
    - `status.sorry_count` describes the submitted state. Fill it in when the proofs are complete; do not use it to track progress.
    - Fill `formalization.yaml` completely (pinned arXiv version URL in `sources`, honest `automation`, `fidelity.divergences`, `status.scope`).
    - **Author identity: three files, three forms.** Write the lines the owner confirmed at Gate 1:
-     - `formalization.yaml`, in `project.authors` and `project.responsible_maintainers`: the full name as one string, `"<Given names> <Family name>"`.
+     - `formalization.yaml`, in `project.authors` and `project.responsible_maintainers`: the full name as one string, `"<Given names> <Family name>"`. These two fields are for people only. Never list a model, an agent, a session or a tool in either: what automation did is recorded under `automation.methods`.
      - `CITATION.cff`: `family-names: "<Family name>"`, `given-names: "<Given names>"`, and the ORCID as a full link, `orcid: "https://orcid.org/0000-0000-0000-0000"`.
      - `.zenodo.json`, in `creators`: `"name": "<Family name>, <Given names>"`, the ORCID as the bare number, `"orcid": "0000-0000-0000-0000"`, and `"affiliation"`.
 
@@ -137,7 +142,7 @@ Table last checked 2026-11-30; the Antigravity row was reported from inside that
 
 **Write the README first.** `README.md` is still the template's until you replace it, and it is the first thing a reviewer reads. Write one for this formalization: what the paper proves, what the Lean statement says and where it is, how the proof is organised, how to check it, what is not formalized, and the credit to the paper and its authors. State no result of any single run. CI rejects a repository whose README is still the template's.
 
-Commit `A` is the commit the owner submits: the last one, with everything verified on it. If anything changes after CI or the preflight has run, even the README, the new commit becomes `A` and both run again on it.
+Commit `A` is the commit the owner submits: the last one, with everything verified on it. If anything in the submission changes after CI or the preflight has run (the proofs, the statement, the metadata, even the README), the new commit becomes `A` and both run again on it.
 
 Run every local check before pushing commit `A`:
 ```bash
@@ -181,7 +186,10 @@ Say which points are facts from this run and which are your opinion. Leave out l
 
 ## Stage 5 — Palomar Submission & Review (Human Gates 2 & 3)
 
+Do not run the template update before this stage, or while the submission waits to be registered, unless step 3 below calls for a new commit `A` (Before Every Stage — Template Update).
+
 1. **Human Gate 2 (Primary route — browser sign-in):** Submit commit `A` at `https://submit.palomar-registry.org/` with GitHub sign-in. Save the status page link (Palomar does not send emails).
+   - Submit only when Stage 4 is complete, never as a dry run to see what the review says. A rejected submission can be revised and sent again only after a waiting period, and repeated submissions lengthen that wait steeply (Palomar's About page, "I disagree with the review's assessment of my result"). A request for changes is a different outcome; step 3 covers it.
    - *(Fallback only, if browser sign-in is unavailable)*: run `./scripts/palomar-submit.sh <owner/repo> <commit-A>` after explicit user confirmation.
 2. Monitor verification and editorial review (read-only):
    ```bash
@@ -204,6 +212,7 @@ Say which points are facts from this run and which are your opinion. Leave out l
    - Edit the Zenodo record metadata (without creating a new version) to add the Palomar registry URL (`https://palomar-registry.org/...`).
    - Add the **all-versions DOI** (concept DOI) to your ORCID record manually; double-check visibility (`Everyone`), contributor role, and citation formatting.
    - Commit the Palomar ID + Zenodo DOI badges/links to `README.md` in an untagged follow-up commit `B` on `main`.
+   - In the same commit, add the all-versions DOI to `CITATION.cff` as a top-level line: `doi: 10.5281/zenodo.NNNNNNN`. The release script prints that line. It is how GitHub's "Cite this repository" and any index of formalizations learn the DOI from the repository itself, which only its owner can write. Add it once; it stays right for later releases.
 4. **Optional Author Notification (Draft Only — Never Auto-Send):**
    - Keep `sources[].author_endorsement: not-contacted` in commit `A` if emailing after registration.
    - **Human-confirmed recipient required:** Never trust raw email regex matches from TeX source automatically. Confirm the submitter/corresponding author's address yourself — arXiv's **"view email"** link on the paper's abstract page (`https://arxiv.org/abs/<id>`) is the authoritative source for the submitter's address. (Running `draft-author-email.py` without `--to` prints unverified TeX matches with file and line numbers and stops.)

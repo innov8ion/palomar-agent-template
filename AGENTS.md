@@ -10,6 +10,8 @@ Rules for **any** coding agent harness (Claude Code, Codex, Antigravity, Grok Bu
 
 Before starting each stage, run `./scripts/update-guidance.sh`, then the model check (`docs/PROTOCOL.md`, Before Every Stage). The script refreshes these guidance files from the latest tagged version of the template this repository was created from. It changes guidance files only. Exit 3 means the owner must see the difference first; exit 1 means it could not run (no network, a sandbox, or `gh` not signed in), which is a failure to fix or report, never "up to date".
 
+Before Stage 5, skip the update but not the model check. From the push of commit `A` until Palomar has registered it, the newest commit stays the one being submitted (`docs/PROTOCOL.md`, Before Every Stage).
+
 ## Owner Decisions
 
 When a decision is the owner's, ask one question at a time, after the report and not inside it. Use your harness's question tool where it suits the question, with the recommended option first; otherwise end with the question on its own line and lettered choices, recommended first. Gate 1 is one question: the whole recommendation, accepted with a yes, with details such as the author's name proposed inside it. This is about how to ask, not how often: never turn a status report into a question, and never ask what the protocol lets you decide.
