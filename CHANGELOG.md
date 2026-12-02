@@ -9,6 +9,11 @@ Fixed:
 New:
 - Stage 6 adds the all-versions DOI to `CITATION.cff`, as a top-level `doi:` line, in the follow-up commit that already adds it to the README. The repository then names its own archived copy in a form a program can read, and GitHub's "Cite this repository" shows it. The release script prints the line.
 
+Clarified, from Palomar's own pages, three rules the protocol left out:
+- Stage 1: the theorem recommended at Gate 1 must itself meet Palomar's two tests of research interest, not only a fallback. A correct proof of a result that fails either is rejected.
+- Stage 2: `project.authors` and `project.responsible_maintainers` are for people only. A model, an agent or a tool is never listed there; its part goes under `automation.methods`.
+- Stage 5: submit only when Stage 4 is complete, not as a dry run. A rejected submission can be revised and sent again only after a waiting period, which repeated submissions lengthen steeply.
+
 This changes how updates are run, so `./scripts/update-guidance.sh` stops for the owner (exit 3) before applying it.
 
 ## 0.14.0 — 2026-11-30

@@ -62,7 +62,7 @@ Table last checked 2026-11-30; the Antigravity row was reported from inside that
    - **Results cited from other work:** find each in Mathlib and name the declaration. One that Mathlib lacks must be proved here, at an estimated cost, or, if it is a standard published theorem, proposed to the owner as an explicit hypothesis of a theorem advertised as conditional.
    - **Definitions and theory Mathlib lacks:** estimate what must be built before the statement can be written.
 4. **Human Gate 1:** Give the owner one recommendation they can accept with a yes:
-   - the exact theorem(s) to formalize, and anything left as a stretch goal;
+   - the exact theorem(s) to formalize, and anything left as a stretch goal. The recommended result must itself meet Palomar's two research-interest tests (PalomarPolicy `CONTRIBUTING.md`, section 1, "Decide whether the result is suitable"; read it, do not rely on memory): failing either leads to `rejected`, however hard the Lean was. This matters most when formalizing only part of a paper;
    - what step 3 found: any feasibility test with its time box, and any cited result proposed as a hypothesis;
    - the paper's profile and the model plan that follows from it (Model Check, item 2);
    - the author identity. When it is already on record (your harness's memory of this owner, or an earlier formalization the owner points to), one line: the name, and whether an ORCID is on file. Otherwise, take the name from `git config user.name`, ask for an ORCID and an affiliation (both optional), and show the exact lines that will go into the three metadata files (their forms are in Stage 2, step 3), because splitting a name into given and family names is a guess the owner should see once;
@@ -98,7 +98,7 @@ Table last checked 2026-11-30; the Antigravity row was reported from inside that
    - `status.sorry_count` describes the submitted state. Fill it in when the proofs are complete; do not use it to track progress.
    - Fill `formalization.yaml` completely (pinned arXiv version URL in `sources`, honest `automation`, `fidelity.divergences`, `status.scope`).
    - **Author identity: three files, three forms.** Write the lines the owner confirmed at Gate 1:
-     - `formalization.yaml`, in `project.authors` and `project.responsible_maintainers`: the full name as one string, `"<Given names> <Family name>"`.
+     - `formalization.yaml`, in `project.authors` and `project.responsible_maintainers`: the full name as one string, `"<Given names> <Family name>"`. These two fields are for people only. Never list a model, an agent, a session or a tool in either: what automation did is recorded under `automation.methods`.
      - `CITATION.cff`: `family-names: "<Family name>"`, `given-names: "<Given names>"`, and the ORCID as a full link, `orcid: "https://orcid.org/0000-0000-0000-0000"`.
      - `.zenodo.json`, in `creators`: `"name": "<Family name>, <Given names>"`, the ORCID as the bare number, `"orcid": "0000-0000-0000-0000"`, and `"affiliation"`.
 
@@ -189,6 +189,7 @@ Say which points are facts from this run and which are your opinion. Leave out l
 Do not run the template update before this stage, or while the submission waits to be registered, unless step 3 below calls for a new commit `A` (Before Every Stage — Template Update).
 
 1. **Human Gate 2 (Primary route — browser sign-in):** Submit commit `A` at `https://submit.palomar-registry.org/` with GitHub sign-in. Save the status page link (Palomar does not send emails).
+   - Submit only when Stage 4 is complete, never as a dry run to see what the review says. A rejected submission can be revised and sent again only after a waiting period, and repeated submissions lengthen that wait steeply (Palomar's About page, "I disagree with the review's assessment of my result"). A request for changes is a different outcome; step 3 covers it.
    - *(Fallback only, if browser sign-in is unavailable)*: run `./scripts/palomar-submit.sh <owner/repo> <commit-A>` after explicit user confirmation.
 2. Monitor verification and editorial review (read-only):
    ```bash
