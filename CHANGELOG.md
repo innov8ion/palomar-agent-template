@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.3 — 2026-12-02
+
+New:
+- Stage 5, step 2: once the owner says they have submitted, the agent starts the read-only watch itself (`scripts/palomar-monitor.py --wait < /dev/null`) and acts on how it ends: review ready, a failed status, no link saved, the four-hour limit, or a failed request. Until now the step named the monitor and left it to the agent to think of running it, so a submission could sit unwatched, or the agent could ask for the status link. The agent never asks for the link, never opens `.palomar/token`, and never puts a pasted link in a command or a file.
+
+Clarified:
+- The submission card's Reminders say which choice lets the agent watch (the owner saves the link in `.palomar/token`) and which is for looking oneself.
+
+This changes Stage 5 and the submission guardrails, so `./scripts/update-guidance.sh` stops for the owner (exit 3) before applying it.
+
 ## 0.14.2 — 2026-12-01
 
 New:
