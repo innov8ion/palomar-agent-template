@@ -188,9 +188,28 @@ Say which points are facts from this run and which are your opinion. Leave out l
 
 Do not run the template update before this stage, or while the submission waits to be registered, unless step 3 below calls for a new commit `A` (Before Every Stage — Template Update).
 
-1. **Human Gate 2 (Primary route — browser sign-in):** Submit commit `A` at `https://submit.palomar-registry.org/` with GitHub sign-in. Save the status page link (Palomar does not send emails).
+1. **Human Gate 2 (Primary route — browser sign-in):** The owner submits commit `A` at `https://submit.palomar-registry.org/`, signed in with GitHub. Before they do, hand them the **submission card** below, so that nothing is left for them to work out. They save the status page link themselves (Palomar does not send emails). It works like a password: never ask for it in the conversation, and never repeat it. The monitor in step 2 reads it from `.palomar/token` (a file Git ignores), from `$PALOMAR_TOKEN`, or from a hidden prompt in the owner's own terminal.
    - Submit only when Stage 4 is complete, never as a dry run to see what the review says. A rejected submission can be revised and sent again only after a waiting period, and repeated submissions lengthen that wait steeply (Palomar's About page, "I disagree with the review's assessment of my result"). A request for changes is a different outcome; step 3 covers it.
    - *(Fallback only, if browser sign-in is unavailable)*: run `./scripts/palomar-submit.sh <owner/repo> <commit-A>` after explicit user confirmation.
+
+   **The submission card.** One message, filled in from this repository, with these parts in this order:
+   - **Where.** `https://submit.palomar-registry.org/`, signed in with a GitHub account that has write access to the repository. The sign-in has to be finished within fifteen minutes, or the form discards what was typed.
+   - **The form's fields, and what to enter in each**, as a table:
+
+     | Field | Enter |
+     |---|---|
+     | Repository | `<owner>/<name>`, as `git remote get-url origin` gives it |
+     | Commit | commit `A`, all 40 characters |
+     | Comparator configuration | the path of the comparator file, usually `comparator.json` |
+     | File layout | leave it closed when the Lean project and `formalization.yaml` are at the repository root. Otherwise open it and give **Project directory** and **Formalization metadata** |
+     | Your relationship to this formalization | the owner's own choice: never make it for them. Quote both options, "I am a responsible author or maintainer of it" and "I have approval from a responsible author or maintainer", say which one `project.responsible_maintainers` points to, and ask them to confirm. The second opens a box whose contents are public as soon as verification starts. For a thin wrapper, the answer is about the underlying repository |
+     | Notes (optional) | the short block described next |
+
+     For a new version of an entry already registered, add a row for **Existing Palomar ID** (`PALOMAR-YYYY-MM-DD-NNNNNN`), which the form keeps under "Enter an existing Palomar ID manually". Leave that row out for a new entry. These are the form's fields as last read on 2026-12-01. If the form shows a field this table lacks, say so and ask the owner. Do not guess.
+   - **Notes, as one short block to paste**, of about 80 to 150 words. Plain text, written from `formalization.yaml`, the comparator file and `Challenge.lean`, and from nothing else: the paper and the results formalized; each compared theorem by name, with one line on what it states; what is not included (`status.scope`); any divergence or added hypothesis that matters (`fidelity.divergences`); and related formalizations, if there are any. Nothing sensitive: Palomar's operators, GitHub and the model provider read the notes, and the review they inform becomes public on registration. And never the result of one run: nothing about CI, the preflight, or which kernels accepted the proof.
+   - **What you checked on `A`.** Said in the conversation, never in the notes: that `A` is pushed and is the newest commit on the default branch; that CI and both preflight jobs succeeded on `A`, with links to the runs; that no `TEMPLATE` value is left; the size of `Challenge.lean` against Palomar's limits (Stage 2 says where to read them); and, for a new entry, that `scripts/check-prior-work.py` finds no entry for the paper.
+   - **What to expect.** How many declarations the form's preview should list, which is the number of `theorem_names` in the comparator file (say so if `definition_names` is not empty), so that the owner can stop if it differs. Then verification, the automated review, and the message that the review is ready. If nothing happens for a long time, wait; do not submit again.
+   - **Reminders.** Save the status link, and do not paste it into the conversation. To have the submission watched, either save the link yourself (`mkdir -p .palomar && chmod 700 .palomar`, put the link in `.palomar/token`, then `chmod 600 .palomar/token`), or run `python3 scripts/palomar-monitor.py --review` in your own terminal, where it asks for the link without showing it. Registering is permanent and is the owner's own click (Gate 3).
 2. Monitor verification and editorial review (read-only):
    ```bash
    python3 scripts/palomar-monitor.py --review
