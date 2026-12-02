@@ -51,7 +51,7 @@ Binding Palomar requirements live upstream. Defer to them and to the vendored sc
 
 - **Ask before anything public.** Get the owner's yes before every `git push`, release, or submission command. Some harnesses have no guard that would stop you.
 - **Preflight first.** Pass `CI` (`ci.yml`) and the manual `palomar-preflight.yml` (both `submission.yml` and `render-challenge.yml`) on the exact target commit before submitting.
-- **Browser sign-in is primary.** The owner submits commit `A` at `https://submit.palomar-registry.org/`. Never automate the sign-in. Poll with the read-only `scripts/palomar-monitor.py`; `scripts/palomar-submit.sh` is a fallback only on the owner's explicit request.
+- **Browser sign-in is primary.** The owner submits commit `A` at `https://submit.palomar-registry.org/`, from the submission card you hand them first (`docs/PROTOCOL.md`, Stage 5). Never automate the sign-in. Poll with the read-only `scripts/palomar-monitor.py`; `scripts/palomar-submit.sh` is a fallback only on the owner's explicit request.
 - **No agent registration or withdrawal.** Never call a Palomar route that registers or withdraws, and use `.palomar/token` only for `GET /api/submission` and `GET /api/review`. Registration is permanent and is done by a person.
 - **Exact SHA release.** Tag commit `A` itself (`./scripts/release.sh <owner/repo> v1.0.0 <commit-A>`), only after confirming the Zenodo webhook is active.
 - **Author email is a draft.** Never send it.

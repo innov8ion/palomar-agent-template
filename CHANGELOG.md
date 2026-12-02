@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.2 — 2026-12-01
+
+New:
+- Stage 5 has the agent hand the owner a submission card before Gate 2: the registry form's fields as the owner will see them and what to enter in each, a short block of notes to paste, what was checked on commit `A`, and how many declarations the form's preview should list. Until now the owner was given an address and a commit and left to work out the rest. The notes are written from the repository's own files and never state the result of a run. The owner always makes their own statement of their relationship to the work. The status link is the owner's: an agent never asks for it in the conversation.
+
+Clarified:
+- The README says which Ruby is needed: 2.6 or later, so the one that comes with macOS is enough.
+
+This changes Stage 5 and the submission guardrails, so `./scripts/update-guidance.sh` stops for the owner (exit 3) before applying it.
+
 ## 0.14.1 — 2026-12-01
 
 Fixed:

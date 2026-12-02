@@ -9,7 +9,7 @@ Built directly on upstream [`PalomarRegistry/PalomarTemplate`](https://github.co
 Before running the local checks and release tooling, make sure you have:
 
 - **`elan`** (Lean 4 toolchain manager; installs the pinned Lean toolchain automatically)
-- **Ruby** (3.3+ or system Ruby; Bundler if running the local license check)
+- **Ruby** 2.6 or later (the one that comes with macOS is enough; Bundler only if running the local license check)
 - **Python 3.9+** (`str.removeprefix`, `Path.is_relative_to`, PEP 585 type hints)
 - **GitHub CLI (`gh`)** signed in with `admin:repo_hook` (for Zenodo webhook verification in `release.sh`) and `gist` (if using the `palomar-submit.sh` fallback)
 - **`curl` 7.76+** (`--fail-with-body` support)
