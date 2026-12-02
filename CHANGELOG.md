@@ -3,10 +3,12 @@
 ## 0.14.3 — 2026-12-02
 
 New:
-- Stage 5, step 2: once the owner says they have submitted, the agent starts the read-only watch itself (`scripts/palomar-monitor.py --wait < /dev/null`) and acts on how it ends: review ready, a failed status, no link saved, the four-hour limit, or a failed request. Until now the step named the monitor and left it to the agent to think of running it, so a submission could sit unwatched, or the agent could ask for the status link. The agent never asks for the link, never opens `.palomar/token`, and never puts a pasted link in a command or a file.
+- Stage 5, step 2: once the owner says they have submitted, the agent starts the read-only watch itself (`python3 -u scripts/palomar-monitor.py --wait < /dev/null`) and acts on how it ends: review ready, registered, a failed status, no link saved, the four-hour limit (one more run, then the owner is asked), or a failed request. Until now the step named the monitor and left it to the agent to think of running it, so a submission could sit unwatched, or the agent could ask for the status link. The agent never asks for the link, never opens `.palomar/token`, and never puts a pasted link in a command or a file.
+- Stage 5, step 4: registration is no longer where the agent's report ends. Once the entry is registered the agent confirms the public record with `scripts/palomar-monitor.py --registered <ID>`, which needs no link and has printed the follow-up checklist since it was added, tells the owner that Stage 6 is next and what it consists of, and asks whether to start. Until now nothing in the protocol named that command or said to hand over, and an agent stopped at "Registration is complete".
 
 Clarified:
-- The submission card's Reminders say which choice lets the agent watch (the owner saves the link in `.palomar/token`) and which is for looking oneself.
+- The submission card's Reminders say which choice lets the agent watch (the owner saves the link in `.palomar/token`, by a paste that leaves it out of the shell's history) and which is for looking oneself.
+- What stays out of the repository's files is the private status and review output. The public `PALOMAR-…` ID is recorded in Stage 6.
 
 This changes Stage 5 and the submission guardrails, so `./scripts/update-guidance.sh` stops for the owner (exit 3) before applying it.
 
