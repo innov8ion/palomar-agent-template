@@ -10,17 +10,30 @@ set -euo pipefail
 # 5. Polls Zenodo's public API by exact title from commit A's .zenodo.json.
 #
 # Usage:
-#   scripts/release.sh <OWNER/REPO> <vX.Y.Z> <40-hex-registered-commit>
+#   scripts/release.sh <OWNER/REPO> <vX.Y.Z> <40-hex-registered-commit> [--confirm <vX.Y.Z>]
+#
+# The release is permanent, so the script asks for the tag to be typed before it creates anything,
+# and refuses to run without a terminal. `--confirm`, with the tag repeated, stands for that answer:
+# it is for an agent whose shell is not a terminal, after the owner has said yes to this release.
 
 usage() {
-  echo "Usage: $0 <OWNER/REPO> <vX.Y.Z> <40-hex-registered-commit>" >&2
+  echo "Usage: $0 <OWNER/REPO> <vX.Y.Z> <40-hex-registered-commit> [--confirm <vX.Y.Z>]" >&2
   exit 2
 }
 
-[ $# -eq 3 ] || usage
+[ $# -eq 3 ] || [ $# -eq 5 ] || usage
 repo="$1"
 tag="$2"
 target_sha="$3"
+confirmed=""
+if [ $# -eq 5 ]; then
+  [ "$4" = "--confirm" ] || usage
+  if [ "$5" != "$tag" ]; then
+    echo "error: --confirm must repeat the tag exactly: got '$5', the tag is '$tag'" >&2
+    exit 2
+  fi
+  confirmed="$5"
+fi
 
 if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "error: tag must look like v1.0.0, got $tag" >&2
@@ -79,8 +92,9 @@ if [ -f "$root/.palomar/outreach.json" ] && [ -f "$tmpdir/formalization.yaml" ];
   python3 "$root/scripts/author-contact.py" status --check-yaml "$tmpdir/formalization.yaml" || true
 fi
 
-if [ ! -t 0 ]; then
-  echo "error: release.sh requires an interactive terminal for release confirmation." >&2
+if [ -z "$confirmed" ] && [ ! -t 0 ]; then
+  echo "error: release.sh asks for the tag to be typed, and there is no terminal to type it in." >&2
+  echo "Run it in a terminal, or, once the owner has said yes to this release, add: --confirm $tag" >&2
   exit 1
 fi
 
@@ -91,10 +105,14 @@ echo "  Tag:        $tag"
 echo "  Commit:     $target_sha"
 echo "  Title:      $title"
 echo
-read -r -p "Type '$tag' to confirm creating this release: " confirm
-if [ "$confirm" != "$tag" ]; then
-  echo "Aborted."
-  exit 1
+if [ -n "$confirmed" ]; then
+  echo "Confirmed with --confirm $confirmed."
+else
+  read -r -p "Type '$tag' to confirm creating this release: " confirm
+  if [ "$confirm" != "$tag" ]; then
+    echo "Aborted."
+    exit 1
+  fi
 fi
 
 echo "==> Creating GitHub release $tag targeting exact commit $target_sha"

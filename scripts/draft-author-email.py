@@ -117,7 +117,28 @@ def format_text_block(text: str) -> str:
     return "\n\n".join(blocks) if blocks else "[TODO]"
 
 
-def print_unverified_candidates(root: pathlib.Path) -> None:
+def clean_points(values: list[str]) -> list[str]:
+    """One point to a line: join wrapped text, and drop a list marker typed by habit."""
+    points: list[str] = []
+    for raw in values or []:
+        text = " ".join(str(raw).split())
+        if text.startswith(("- ", "* ")):
+            text = text[2:].strip()
+        if text:
+            points.append(text)
+    return points
+
+
+def end_sentence(text: str) -> str:
+    """A sentence that is followed by another needs its full stop."""
+    text = text.strip()
+    return text if not text or text[-1] in ".!?" else text + "."
+
+
+def print_unverified_candidates(root: pathlib.Path, stream=None) -> None:
+    # On an error the list goes to stderr with the error. In a preview that succeeded it is part of
+    # the result, and goes to stdout with the rest, in order.
+    stream = stream or sys.stderr
     arxiv_dir = root / ".arxiv"
     metas = sorted(arxiv_dir.glob("*/metadata.json")) if arxiv_dir.is_dir() else []
     found_any = False
@@ -133,15 +154,15 @@ def print_unverified_candidates(root: pathlib.Path) -> None:
             matches = [{"email": e, "file": "(legacy metadata)", "line": "?"} for e in legacy]
         if matches:
             found_any = True
-            print(f"Unverified email matches in .arxiv/{arxiv_id}:", file=sys.stderr)
+            print(f"Unverified email matches in .arxiv/{arxiv_id}:", file=stream)
             for m in matches:
-                print(f"  {m['email']}  ({m['file']}:{m['line']})", file=sys.stderr)
+                print(f"  {m['email']}  ({m['file']}:{m['line']})", file=stream)
     if not found_any:
-        print("No unverified email matches found under .arxiv/*/metadata.json.", file=sys.stderr)
+        print("No unverified email matches found under .arxiv/*/metadata.json.", file=stream)
     print(
         "The owner confirms the address themselves: as printed on the paper's first page, or through "
         "arXiv's 'view email' link on the abstract page. Then run with --to <confirmed-email>.",
-        file=sys.stderr,
+        file=stream,
     )
 
 
@@ -206,6 +227,36 @@ def main() -> int:
         default="",
         help="The owner's one line of thanks for what in the paper made the formalization possible "
         "(otherwise leaves a [TODO] placeholder)",
+    )
+    parser.add_argument(
+        "--proved",
+        action="append",
+        default=[],
+        metavar="POINT",
+        help="One point of 'What is proved', in the paper's own terms. Give it once for each point "
+        "(otherwise status.scope is copied as it stands)",
+    )
+    parser.add_argument(
+        "--not-formalized",
+        action="append",
+        default=[],
+        metavar="POINT",
+        help="One part of the paper that is not formalized. Give it once for each part",
+    )
+    parser.add_argument(
+        "--differs",
+        action="append",
+        default=[],
+        metavar="POINT",
+        help="One difference from the paper that changes what a statement means or how the proof goes. "
+        "Give it once for each (otherwise fidelity.divergences is copied as it stands)",
+    )
+    parser.add_argument(
+        "--signature",
+        action="append",
+        default=[],
+        metavar="LINE",
+        help="A line the owner wants under their name, such as a website. May be given more than once",
     )
     parser.add_argument(
         "--out",
@@ -338,8 +389,29 @@ def main() -> int:
                     models.append(str(mod))
     model_str = ", ".join(models) if models else "[TODO: AI model/tool]"
 
-    scope_block = format_text_block(str(status.get("scope", "")).strip() or "[TODO: summarize exactly what is proved]")
-    divergences_block = format_text_block(str(fidelity.get("divergences", "")).strip() or "None known.")
+    # The middle of the note: three lists, one point to a line, written for the paper's authors.
+    # A list that was not given is copied from the metadata, which is written for readers of Lean.
+    proved = clean_points(args.proved)
+    not_formalized = clean_points(args.not_formalized)
+    differs = clean_points(args.differs)
+    copied: list[str] = []
+    if proved:
+        scope_block = "\n".join(f"- {point}" for point in proved)
+    else:
+        scope_block = format_text_block(str(status.get("scope", "")).strip() or "[TODO: summarize exactly what is proved]")
+        copied.append("status.scope")
+    if differs:
+        divergences_block = "\n".join(f"- {point}" for point in differs)
+    else:
+        divergences_block = format_text_block(str(fidelity.get("divergences", "")).strip() or "None known.")
+        copied.append("fidelity.divergences")
+    sections = [f"What is proved:\n{scope_block}"]
+    if not_formalized:
+        sections.append("Not formalized:\n" + "\n".join(f"- {point}" for point in not_formalized))
+        sections.append(f"Where it differs from the paper:\n{divergences_block}")
+    else:
+        sections.append(f"Where the formalization falls short of the paper, or differs from it:\n{divergences_block}")
+    middle = "\n\n".join(sections)
 
     if relationship == "formalizes":
         credit_sentence = "The results and the method of proof are yours, and they are credited to you throughout."
@@ -377,8 +449,8 @@ def main() -> int:
     else:
         review_sentence = "[TODO: describe current review status]"
 
-    intro_sentence = args.affiliation.strip() or "[TODO: brief one-sentence self-introduction]"
-    thanks_sentence = args.thanks.strip() or (
+    intro_sentence = end_sentence(args.affiliation) or "[TODO: brief one-sentence self-introduction]"
+    thanks_sentence = end_sentence(args.thanks) or (
         "[TODO: add one specific thank-you line about what in the paper made formalization possible.]"
     )
 
@@ -392,9 +464,10 @@ def main() -> int:
         links.append(f"- Registry entry: https://palomar-registry.org/entry.html?id={palomar_id}")
     links_block = "\n".join(links) if links else "- Repository: [TODO: add GitHub / Zenodo / Palomar links]"
 
-    subject = f"Lean 4 formalization of {source_title}{id_suffix}"
+    subject = f'Lean 4 formalization of "{source_title}"{id_suffix}'
 
     sig_lines = ["With best regards,", sender_name]
+    sig_lines.extend(" ".join(line.split()) for line in args.signature if line.strip())
     if sender_orcid:
         sig_lines.append(f"ORCID: https://orcid.org/{sender_orcid}")
 
@@ -404,13 +477,7 @@ def main() -> int:
 
 {links_block}
 
-What is proved:
-
-{scope_block}
-
-Where the formalization falls short of the paper, or differs from it:
-
-{divergences_block}
+{middle}
 
 The formalization was produced with an AI coding agent ({model_str}) under my direction, and I am responsible for it. {review_sentence} If anything misrepresents your results, or if you would like the attribution or the description of your work worded differently, please tell me and I will change it.
 
@@ -433,10 +500,15 @@ I am not asking for anything, and no reply is needed. {thanks_sentence}
     print(f"Subject:          {subject}")
     if todo_count:
         print(f"Still to fill in: {todo_count} [TODO] item(s) in the body (see --intro and --thanks).")
+    if copied:
+        print(
+            f"Copied as it stands: {' and '.join(copied)}, written for readers of Lean. For the paper's authors, "
+            "give --proved, --not-formalized and --differs, once for each point (docs/PROTOCOL.md, Stage 6, step 4)."
+        )
     print()
     if preview:
         print("Preview only: no address is confirmed, and nothing is addressed or sent.")
-        print_unverified_candidates(root)
+        print_unverified_candidates(root, sys.stdout)
         print("Once the owner has confirmed the address, run this again with --to <confirmed-email> in place of --preview.")
         return 0
     print("Next step (DRAFT ONLY, never sent from here):")
