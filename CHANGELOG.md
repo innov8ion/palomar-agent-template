@@ -9,7 +9,7 @@ New:
 Clarified:
 - The submission card's Reminders say which choice lets the agent watch (the owner saves the link in `.palomar/token`, by a paste that leaves it out of the shell's history) and which is for looking oneself.
 - What stays out of the repository's files is the private status and review output. The public `PALOMAR-…` ID is recorded in Stage 6.
-- The submission card's notes have a layout: plain characters only, one part to a paragraph with a blank line between, a label at the start of every part after the first, and the compared theorems as a list. A skeleton is given. Until now the rule said "plain text" and nothing more, and the labelled parts could come out run together.
+- The submission card's notes have a layout: plain characters only, one part to a paragraph with a blank line between, a label at the start of every part after the first, and the compared theorems as a list. A skeleton is given. Until now the rule said "plain text" and nothing more, and the labelled parts could come out run together. The length, about 80 to 150 words, no longer counts the list of compared theorems, which is as long as it has to be: with thirteen theorems the two instructions could not both be met. Theorems that state the same thing for different values may share a line.
 
 This changes Stage 5 and the submission guardrails, so `./scripts/update-guidance.sh` stops for the owner (exit 3) before applying it.
 
