@@ -137,7 +137,7 @@ for h in hits:
 PY
 )
   fi
-  if [ -n "$doi" ]; then
+  if [ -n "${doi// /}" ]; then
     echo "Zenodo record minted."
     echo "  DOI of this version: ${doi%% *}"
     echo "  All-versions DOI:    ${doi##* }"

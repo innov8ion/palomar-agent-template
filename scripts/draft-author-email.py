@@ -90,12 +90,12 @@ def format_text_block(text: str) -> str:
 
     Prose stays prose: lines with no list marker are joined into one paragraph,
     whatever way the YAML wrapped them. Lines that start with "- " or "* " become
-    a list, and an unmarked line after an item continues that item. Blank lines
-    separate paragraphs.
+    a list, and an unmarked line after an item continues that item. A marker with
+    nothing after it is dropped. Blank lines separate paragraphs.
     """
     blocks: list[str] = []
     for para in re.split(r"\n\s*\n", text.strip()):
-        lines = [ln.strip() for ln in para.splitlines() if ln.strip()]
+        lines = [ln.strip() for ln in para.splitlines() if ln.strip() not in ("", "-", "*")]
         if not lines:
             continue
         if not any(ln.startswith(("- ", "* ")) for ln in lines):
@@ -335,9 +335,15 @@ def main() -> int:
         for name in [fmt_person(r)[0]]
         if name and name.lower() not in {"none", "n/a", "na"}
     ]
-    if review_status == "unreviewed":
+
+    def status_begins(word: str) -> bool:
+        # The field is free text: "self-assessed; statement audit passed" is
+        # still self-assessed, and "self-assessed-by-two" is something else.
+        return re.match(rf"{re.escape(word)}(?![\w-])", review_status, re.IGNORECASE) is not None
+
+    if status_begins("unreviewed"):
         review_sentence = "No expert has reviewed it yet."
-    elif review_status == "self-assessed":
+    elif status_begins("self-assessed"):
         review_sentence = "No independent expert has reviewed it yet."
     elif review_status in ("expert-reviewed", "peer-reviewed"):
         if reviewers:
