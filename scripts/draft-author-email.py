@@ -5,7 +5,8 @@ Reads project metadata from `formalization.yaml` (via Ruby stdlib YAML to avoid
 third-party Python dependencies), `CITATION.cff`, and optional `.arxiv/*/metadata.json`.
 
 Writes ONLY a local draft file (default: .palomar/author-email.txt). NEVER sends email.
-Always requires an explicit human-confirmed `--to` address.
+Always requires an explicit human-confirmed `--to` address, except with `--preview`, which
+writes the body before any address is confirmed and addresses nothing.
 """
 from __future__ import annotations
 
@@ -138,8 +139,8 @@ def print_unverified_candidates(root: pathlib.Path) -> None:
     if not found_any:
         print("No unverified email matches found under .arxiv/*/metadata.json.", file=sys.stderr)
     print(
-        "Confirm the corresponding author's email (e.g. via arXiv's 'view email' link on the abstract page) "
-        "and re-run with --to <confirmed-email>.",
+        "The owner confirms the address themselves: as printed on the paper's first page, or through "
+        "arXiv's 'view email' link on the abstract page. Then run with --to <confirmed-email>.",
         file=sys.stderr,
     )
 
@@ -184,14 +185,27 @@ def has_outreach_record(root: pathlib.Path, source_id: str) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Draft a respectful author notification email (never sends).")
-    parser.add_argument("--to", default="", help="Human-confirmed recipient email address (required)")
+    parser.add_argument("--to", default="", help="Human-confirmed recipient email address (required, except with --preview)")
+    parser.add_argument(
+        "--preview",
+        action="store_true",
+        help="Write the draft body before any address is confirmed; addresses nothing. Run again with --to afterwards.",
+    )
     parser.add_argument("--repo", default="", help="GitHub repository URL (defaults to CITATION.cff repository-code)")
     parser.add_argument("--doi", default="", help="Zenodo DOI (e.g. 10.5281/zenodo.12345678)")
     parser.add_argument("--palomar-id", default="", help="Palomar Registry ID (e.g. PALOMAR-2026-11-29-000033)")
     parser.add_argument(
+        "--intro",
         "--affiliation",
+        dest="affiliation",
         default="",
-        help="Optional one-sentence self-introduction (otherwise leaves a [TODO] placeholder)",
+        help="The owner's one-sentence self-introduction (otherwise leaves a [TODO] placeholder)",
+    )
+    parser.add_argument(
+        "--thanks",
+        default="",
+        help="The owner's one line of thanks for what in the paper made the formalization possible "
+        "(otherwise leaves a [TODO] placeholder)",
     )
     parser.add_argument(
         "--out",
@@ -203,23 +217,31 @@ def main() -> int:
     root = pathlib.Path(__file__).resolve().parents[1]
 
     recipient_raw = args.to.strip()
-    if not recipient_raw:
-        print("error: --to <confirmed-email> is required (this script never picks a recipient automatically).", file=sys.stderr)
+    preview = args.preview
+    if preview and recipient_raw:
+        print("error: --preview writes the draft before an address is confirmed. Leave --to out, or drop --preview.", file=sys.stderr)
+        return 2
+    if not recipient_raw and not preview:
+        print(
+            "error: --to <confirmed-email> is required (this script never picks a recipient automatically). "
+            "To write the draft before the address is confirmed, use --preview.",
+            file=sys.stderr,
+        )
         print_unverified_candidates(root)
         return 2
     recipients = [addr.strip() for addr in recipient_raw.split(",") if addr.strip()]
-    if not recipients or any(not EMAIL_BASIC_RE.match(addr) for addr in recipients):
-        print(f"error: invalid --to email address(es): {recipient_raw!r}", file=sys.stderr)
-        return 2
+    if not preview:
+        if not recipients or any(not EMAIL_BASIC_RE.match(addr) for addr in recipients):
+            print(f"error: invalid --to email address(es): {recipient_raw!r}", file=sys.stderr)
+            return 2
+        dnc_entries = load_do_not_contact()
+        for addr in recipients:
+            matched = matches_do_not_contact(addr, dnc_entries)
+            if matched is not None:
+                print(f"error: refused recipient {addr!r} (matches do-not-contact entry {matched!r}).", file=sys.stderr)
+                return 1
     recipient_email = ", ".join(recipients)
     recipient_cli = ",".join(recipients)
-
-    dnc_entries = load_do_not_contact()
-    for addr in recipients:
-        matched = matches_do_not_contact(addr, dnc_entries)
-        if matched is not None:
-            print(f"error: refused recipient {addr!r} (matches do-not-contact entry {matched!r}).", file=sys.stderr)
-            return 1
 
     doi_arg = args.doi.strip()
     if doi_arg and not DOI_RE.match(doi_arg):
@@ -356,6 +378,9 @@ def main() -> int:
         review_sentence = "[TODO: describe current review status]"
 
     intro_sentence = args.affiliation.strip() or "[TODO: brief one-sentence self-introduction]"
+    thanks_sentence = args.thanks.strip() or (
+        "[TODO: add one specific thank-you line about what in the paper made formalization possible.]"
+    )
 
     links = []
     if repo_url:
@@ -389,7 +414,7 @@ Where the formalization falls short of the paper, or differs from it:
 
 The formalization was produced with an AI coding agent ({model_str}) under my direction, and I am responsible for it. {review_sentence} If anything misrepresents your results, or if you would like the attribution or the description of your work worded differently, please tell me and I will change it.
 
-I am not asking for anything, and no reply is needed. [TODO: add one specific thank-you line about what in the paper made formalization possible.]
+I am not asking for anything, and no reply is needed. {thanks_sentence}
 
 {chr(10).join(sig_lines)}
 """
@@ -402,17 +427,21 @@ I am not asking for anything, and no reply is needed. [TODO: add one specific th
         out_path.parent.chmod(0o700)
     out_path.write_text(body, encoding="utf-8")
 
+    todo_count = body.count("[TODO")
     print(f"Draft written to: {out_path}")
-    print(f"To:               {recipient_email}")
+    print(f"To:               {recipient_email if recipients else '(not confirmed yet)'}")
     print(f"Subject:          {subject}")
+    if todo_count:
+        print(f"Still to fill in: {todo_count} [TODO] item(s) in the body (see --intro and --thanks).")
     print()
-    print("Next step (DRAFT ONLY — fill in any [TODO] items, verify recipient and From alias, and send manually):")
-    print("  Open the draft file in your mail client and save/review it in Drafts.")
-    print("  (Optional, if using Antigravity with the Gmail plugin:)")
-    print(
-        f"  gmail mutate create-draft --to {shlex.quote(recipient_cli)} "
-        f"--subject {shlex.quote(subject)} --body-file {shlex.quote(str(out_path))}"
-    )
+    if preview:
+        print("Preview only: no address is confirmed, and nothing is addressed or sent.")
+        print_unverified_candidates(root)
+        print("Once the owner has confirmed the address, run this again with --to <confirmed-email> in place of --preview.")
+        return 0
+    print("Next step (DRAFT ONLY, never sent from here):")
+    print("  The owner creates the draft by hand in their mail client from the draft file, checks the From")
+    print("  address, and sends it. An agent creates the draft with a mail tool only if the owner asks.")
     sent_parts = ["python3", "scripts/author-contact.py", "sent", "--to", shlex.quote(recipient_cli)]
     if palomar_id:
         sent_parts.extend(["--palomar-id", shlex.quote(palomar_id)])

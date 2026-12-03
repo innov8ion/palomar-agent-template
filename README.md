@@ -61,11 +61,11 @@ Most people point an agent at this repository and let it follow `AGENTS.md` and 
     ```bash
     ./scripts/release.sh <owner>/<repo> v1.0.0 <40-char-commit-A>
     ```
-    Then add the Palomar URL to the Zenodo record's metadata (no new version), add the all-versions DOI to ORCID, and, in one untagged commit on `main`, add the Palomar + Zenodo links to `README.md` and the all-versions DOI to `CITATION.cff` as a top-level `doi:` line. Telling the paper's author is optional: `scripts/draft-author-email.py` writes a draft for you to send yourself.
+    Then add the Palomar entry to the Zenodo record's metadata (no new version), add the all-versions DOI to ORCID, and, in one untagged commit on `main`, add the Palomar + Zenodo links to `README.md`, the all-versions DOI to `CITATION.cff` as a top-level `doi:` line, and the Palomar entry to `.zenodo.json`. Telling the paper's author is optional: `scripts/draft-author-email.py` writes a draft for you to send yourself. The agent then closes the run: it says what now exists and offers a debrief.
 
 ## After a run: ask for a debrief
 
-One debrief from an agent that has done the work finds problems that no review of the text does. At the end of Stage 4 the agent offers one; the questions are in `docs/PROTOCOL.md` (Stage 4, Debrief). If you maintain or use this template, send what it says to the template's maintainers.
+One debrief from an agent that has done the work finds problems that no review of the text does. When a run ends, finished or stopped early, the agent offers one, and asks you three questions of your own first; the questions are in `docs/PROTOCOL.md` (When the Run Ends). It sends nothing: the text is yours to pass on. If you maintain or use this template, send what it says to the template's maintainers.
 
 ## Keeping the guidance current
 

@@ -475,17 +475,20 @@ def cmd_registered(root: pathlib.Path, args: argparse.Namespace) -> int:
     print("Follow-up checklist:")
     print(f"  1. Enable the repo in Zenodo (https://zenodo.org/account/settings/github/) and release:")
     print(f"     ./scripts/release.sh {shlex.quote(repo)} {tag} {commit}")
-    print("  2. Edit the minted Zenodo record metadata (no new version) to add the Palomar URL:")
+    print("  2. Zenodo record (owner): edit the metadata (no new version) and add the Palomar entry as a")
+    print("     related identifier (Is documented by, URL):")
     print(f"     {entry_url}")
-    print("  3. Add the Zenodo all-versions (concept) DOI to your ORCID record manually.")
-    print("  4. Add the Palomar and Zenodo links to README.md in an untagged follow-up commit on main:")
+    print("  3. ORCID (owner): add the Zenodo all-versions DOI as a Software work (field values: Stage 6).")
+    print("  4. In one untagged follow-up commit on main: the DOI in CITATION.cff, the Palomar entry in")
+    print("     .zenodo.json, and these links in README.md:")
     print(f"     - Palomar Registry: [{pid} v{ver}]({entry_url})")
     print("     - Zenodo archive:   https://doi.org/<ZENODO-DOI>")
-    print("  5. Optional respectful author notification (draft only; confirm email via arXiv 'view email'):")
+    print("  5. Optional note to the paper's authors (a draft; the owner confirms the address and sends):")
     print(
-        f"     python3 scripts/draft-author-email.py --palomar-id {pid} "
-        "--doi <ZENODO-DOI> --to <confirmed-author-email>"
+        f"     python3 scripts/draft-author-email.py --preview --palomar-id {pid} "
+        "--doi <ZENODO-DOI>"
     )
+    print("  6. Close the run and offer a debrief (docs/PROTOCOL.md, When the Run Ends).")
     return 0
 
 

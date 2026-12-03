@@ -141,13 +141,15 @@ PY
     echo "Zenodo record minted."
     echo "  DOI of this version: ${doi%% *}"
     echo "  All-versions DOI:    ${doi##* }"
-    echo "Post-release checklist:"
-    echo "  1. Edit the Zenodo record metadata (no new version) to add the Palomar URL."
-    echo "  2. Add the all-versions DOI to ORCID manually and verify visibility, role, and citation format."
-    echo "  3. Add the Palomar + Zenodo links to README.md in an untagged commit on main."
+    echo "What is left (docs/PROTOCOL.md, Stage 6, from step 3):"
+    echo "  1. Zenodo record (owner): edit the metadata, no new version, and add the Palomar entry"
+    echo "     as a related identifier (Is documented by, URL)."
+    echo "  2. Commit B, untagged, on main: the Palomar + Zenodo links in README.md, the Palomar entry"
+    echo "     in .zenodo.json, and this top-level line in CITATION.cff:"
     # The all-versions DOI is the second of the two just printed.
-    echo "  4. In the same commit, add this top-level line to CITATION.cff:"
     echo "       doi: ${doi##* }"
+    echo "  3. ORCID (owner): add the all-versions DOI as a Software work. Stage 6 lists the field values."
+    echo "  4. Offer the optional note to the paper's authors, then close the run."
     exit 0
   fi
   echo "  waiting... (${attempt}/18)"

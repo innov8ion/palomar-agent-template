@@ -14,7 +14,7 @@ Before Stage 5, skip the update but not the model check. From the push of commit
 
 ## Owner Decisions
 
-When a decision is the owner's, ask one question at a time, after the report and not inside it. Use your harness's question tool where it suits the question, with the recommended option first; otherwise end with the question on its own line and lettered choices, recommended first. Gate 1 is one question: the whole recommendation, accepted with a yes, with details such as the author's name proposed inside it. This is about how to ask, not how often: never turn a status report into a question, and never ask what the protocol lets you decide.
+When a decision is the owner's, ask one question at a time, after the report and not inside it. Use your harness's question tool where it suits the question, with the recommended option first; otherwise end with the question on its own line and lettered choices, recommended first. Gate 1 is one question: the whole recommendation, accepted with a yes, with details such as the title proposed inside it. A new owner's identity (name, ORCID, the address on commits) is confirmed in a message of its own straight after, because a yes to a plan is not an answer about an ORCID (`docs/PROTOCOL.md`, Stage 1). This is about how to ask, not how often: never turn a status report into a question, and never ask what the protocol lets you decide.
 
 ## Authoritative Upstream Policy (Never Paraphrase)
 
@@ -38,7 +38,7 @@ Binding Palomar requirements live upstream. Defer to them and to the vendored sc
 
 ## Working With Helpers
 
-- **Tier 1 (1–3 lemmas):** one Orchestrator, plus the independent Statement Auditor. **Tier 2 (4 or more):** add a Mathlib Scout, a Computational Skeptic and 2–3 parallel Lean Provers. Each extra agent multiplies usage, so fan out only at Tier 2.
+- **Tier 1 (1–3 lemmas):** one Orchestrator, plus the independent Statement Auditor. **Tier 2 (4 or more):** add a Mathlib Scout, a Computational Skeptic and 2–3 parallel Lean Provers. Each extra agent multiplies usage, so fan out only at Tier 2, and only where the lemmas are independent enough to gain from it: one lane is always allowed.
 - **Gate 1 before any Lean:** the prior-work check, then what the proof rests on, then one recommendation with a fallback (`docs/PROTOCOL.md`, Stage 1).
 - **Independent Statement Audit:** nothing else checks a statement. Run it from your own harness: a fresh-context, read-only helper on a different model from the drafter's, given only the files and the paper's source. Never let it fall back silently to the drafter's model or a weaker one (`docs/PROTOCOL.md`, Stage 2).
 - **Freeze before fan-out:** freeze `<Name>/Defs.lean` and the `sorry`d skeleton, confirm `lake build` and `./scripts/check-statements.sh`, commit it, then start provers. After each one, `scripts/check-frozen.py` confirms it changed no statement it was given.
@@ -54,4 +54,5 @@ Binding Palomar requirements live upstream. Defer to them and to the vendored sc
 - **Browser sign-in is primary.** The owner submits commit `A` at `https://submit.palomar-registry.org/`, from the submission card you hand them first (`docs/PROTOCOL.md`, Stage 5). Never automate the sign-in. Once the owner says they have submitted, start the read-only watch yourself, `python3 -u scripts/palomar-monitor.py --wait < /dev/null`; never ask for the status link, and never open `.palomar/token`. Registration is not the last step: once the entry is registered, confirm it with `--registered`, tell the owner that Stage 6 is next, and ask whether to start. `scripts/palomar-submit.sh` is a fallback only on the owner's explicit request.
 - **No agent registration or withdrawal.** Never call a Palomar route that registers or withdraws, and use `.palomar/token` only for `GET /api/submission` and `GET /api/review`. Registration is permanent and is done by a person.
 - **Exact SHA release.** Tag commit `A` itself (`./scripts/release.sh <owner/repo> v1.0.0 <commit-A>`), only after confirming the Zenodo webhook is active.
-- **Author email is a draft.** Never send it.
+- **Author email is a draft.** Never send it, and never open the owner's mailbox to check that it was sent: their word is the record.
+- **Stage 6 has an end, and the run has a close.** Inside Stage 6, end every report with the next step and whose it is. When the run ends, finished or stopped early, say so, list what now exists, and offer a debrief (`docs/PROTOCOL.md`, When the Run Ends). Never send a debrief anywhere yourself: the owner passes it on.

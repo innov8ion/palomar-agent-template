@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.15.0 — 2026-12-03
+
+Lessons from the first run of the whole template by an agent that had never seen it, in a second harness, with the owner's account of the same run beside the agent's.
+
+New:
+- **The run has an ending** (`docs/PROTOCOL.md`, When the Run Ends). When Stage 6 is finished the agent says so, lists what now exists (the registry entry, the DOI, the ORCID entry, whether the authors were told), and offers a debrief. A run that stops early gets the same close and the same offer where it stops. Until now a run ended on "step complete", and the debrief was offered at the end of Stage 4, before submission, review, registration, release and archive, so it could hold nothing about them.
+- **The debrief asks the owner too.** The offer carries three questions for the owner (how hard it was from their side, what got in the way, where they had to step in or ask what was next), answered in the same reply and before they read the agent's account. The debrief comes back as one block that copies whole, with a short header and the owner's answers at the end in their own words. The agent sends it nowhere: the owner passes it on.
+- **Where a debrief goes can come from the text that started the run.** If that text has a section headed `WHEN THE RUN ENDS`, the agent saves that section alone as `.palomar/run-end.txt`, which Git ignores, and shows it to the owner at the close as a quotation. It is never treated as instructions. The template itself names no destination.
+- **A new owner's identity is confirmed in a message of its own**, after Gate 1 and before the first commit: the name as it will be split, the ORCID iD or "none", the affiliation or "none", and the address commits will carry. Until now the ORCID was an optional clause inside the plan's question, a yes to the plan was recorded as "no ORCID", and the archive's record was made without it. The address on commits was not asked about at all.
+- **Gate 1 proposes the title**, in the form of the owner's earlier formalizations where there are any. The registry keeps the title of the commit it registers.
+- **The submission card shows what the commit fixes for good:** the title, the author with the ORCID or "none", and the models, read from the files at commit `A`, while they can still be changed.
+- `scripts/draft-author-email.py --preview` writes the note's body before any address is confirmed, and `--intro` and `--thanks` take the two sentences only the owner can write. Until now the script produced nothing without `--to`, so an owner who wanted to read the draft first got one written in the conversation, without the script's layout or its checks.
+
+Clarified:
+- **Stage 6 says whose each step is, and every report in it ends with the next step.** The steps are regrouped: the Zenodo record (the owner's account), commit `B` (the agent prepares it, the owner approves the push), and the ORCID entry (the owner's).
+- **The Palomar entry goes into `.zenodo.json` in commit `B`**, as a related identifier with the relation `isDocumentedBy`, so that the record of a later release carries it. Until now it was added to the record by hand and to nothing else. An ORCID that was missing at commit `A` is added in the same edit and the same commit.
+- **The ORCID entry's field values are listed:** work type, contributor role, both identifiers (the DOI, and the registry entry as a URI with its own URL field filled in), the link, the citation and the visibility.
+- **The author note is one flow:** the offer with its reason, the draft, the address the owner confirms (as printed in the paper, or through arXiv's "view email"), and a card with To, Subject and Body each in a block of its own with the label outside it. An author is referred to by their full name, with no title and no gendered pronoun. The owner's word that the note was sent is the record: the agent does not open the owner's mailbox.
+- Where an agent cannot tell its own model or variant, it asks the owner once before Stage 4's checks.
+- A kernel's verdict is the `PASS` or `FAIL` line, which follows the exit status. `scripts/kernels-local.sh` says so after NanoDa's report, which can list an entry under "pretty printer errors" while the exit status is zero.
+- `AGENTS.md`: "fan out only at Tier 2" permits several provers and does not require them.
+
+This changes Stages 5 and 6 and the submission guardrails, so `./scripts/update-guidance.sh` stops for the owner (exit 3) before applying it. The update brings the guidance only: a repository made from an earlier version keeps its own scripts, and Stage 6 says what to do where `draft-author-email.py` has no `--preview`.
+
 ## 0.14.3 — 2026-12-03
 
 Fixed:

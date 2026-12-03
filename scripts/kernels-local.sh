@@ -86,6 +86,8 @@ if res.returncode != 0:
     print(f"FAIL: nanoda_bin rejected export with exit code {res.returncode}!", file=sys.stderr)
     raise SystemExit(res.returncode)
 print("PASS: nanoda_bin accepted export.")
+print("note: the verdict is nanoda_bin's exit status, which the line above reports. Entries it lists under")
+print("      \"pretty printer errors\" are about printing its report.")
 PY
 
 echo "==> Replaying through con-ron (advisory, timeout ${con_ron_timeout}s)"
