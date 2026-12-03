@@ -10,17 +10,30 @@ set -euo pipefail
 # 5. Polls Zenodo's public API by exact title from commit A's .zenodo.json.
 #
 # Usage:
-#   scripts/release.sh <OWNER/REPO> <vX.Y.Z> <40-hex-registered-commit>
+#   scripts/release.sh <OWNER/REPO> <vX.Y.Z> <40-hex-registered-commit> [--confirm <vX.Y.Z>]
+#
+# The release is permanent, so the script asks for the tag to be typed before it creates anything,
+# and refuses to run without a terminal. `--confirm`, with the tag repeated, stands for that answer:
+# it is for an agent whose shell is not a terminal, after the owner has said yes to this release.
 
 usage() {
-  echo "Usage: $0 <OWNER/REPO> <vX.Y.Z> <40-hex-registered-commit>" >&2
+  echo "Usage: $0 <OWNER/REPO> <vX.Y.Z> <40-hex-registered-commit> [--confirm <vX.Y.Z>]" >&2
   exit 2
 }
 
-[ $# -eq 3 ] || usage
+[ $# -eq 3 ] || [ $# -eq 5 ] || usage
 repo="$1"
 tag="$2"
 target_sha="$3"
+confirmed=""
+if [ $# -eq 5 ]; then
+  [ "$4" = "--confirm" ] || usage
+  if [ "$5" != "$tag" ]; then
+    echo "error: --confirm must repeat the tag exactly: got '$5', the tag is '$tag'" >&2
+    exit 2
+  fi
+  confirmed="$5"
+fi
 
 if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "error: tag must look like v1.0.0, got $tag" >&2
@@ -79,11 +92,6 @@ if [ -f "$root/.palomar/outreach.json" ] && [ -f "$tmpdir/formalization.yaml" ];
   python3 "$root/scripts/author-contact.py" status --check-yaml "$tmpdir/formalization.yaml" || true
 fi
 
-if [ ! -t 0 ]; then
-  echo "error: release.sh requires an interactive terminal for release confirmation." >&2
-  exit 1
-fi
-
 echo
 echo "Ready to publish a permanent public release (and trigger Zenodo DOI minting):"
 echo "  Repository: $repo"
@@ -91,10 +99,22 @@ echo "  Tag:        $tag"
 echo "  Commit:     $target_sha"
 echo "  Title:      $title"
 echo
-read -r -p "Type '$tag' to confirm creating this release: " confirm
-if [ "$confirm" != "$tag" ]; then
-  echo "Aborted."
+# The four lines above come before this refusal on purpose: where there is no terminal, a run
+# without --confirm is the check, and those lines are what the owner is shown and asked about.
+if [ -z "$confirmed" ] && [ ! -t 0 ]; then
+  echo "Nothing was created: the script asks for the tag to be typed, and there is no terminal to type it in." >&2
+  echo "Stop here. Show the owner the four lines above and ask whether to publish this release." >&2
+  echo "Pass --confirm $tag only after they answer yes to that question, in this conversation." >&2
   exit 1
+fi
+if [ -n "$confirmed" ]; then
+  echo "Confirmed with --confirm $confirmed."
+else
+  read -r -p "Type '$tag' to confirm creating this release: " confirm
+  if [ "$confirm" != "$tag" ]; then
+    echo "Aborted."
+    exit 1
+  fi
 fi
 
 echo "==> Creating GitHub release $tag targeting exact commit $target_sha"
@@ -141,13 +161,15 @@ PY
     echo "Zenodo record minted."
     echo "  DOI of this version: ${doi%% *}"
     echo "  All-versions DOI:    ${doi##* }"
-    echo "Post-release checklist:"
-    echo "  1. Edit the Zenodo record metadata (no new version) to add the Palomar URL."
-    echo "  2. Add the all-versions DOI to ORCID manually and verify visibility, role, and citation format."
-    echo "  3. Add the Palomar + Zenodo links to README.md in an untagged commit on main."
+    echo "What is left (docs/PROTOCOL.md, Stage 6, from step 3):"
+    echo "  1. Zenodo record (owner): edit the metadata, no new version, and add the Palomar entry"
+    echo "     as a related identifier (Is documented by, URL)."
+    echo "  2. Commit B, untagged, on main: the Palomar + Zenodo links in README.md, the Palomar entry"
+    echo "     in .zenodo.json, and this top-level line in CITATION.cff:"
     # The all-versions DOI is the second of the two just printed.
-    echo "  4. In the same commit, add this top-level line to CITATION.cff:"
     echo "       doi: ${doi##* }"
+    echo "  3. ORCID (owner): add the all-versions DOI as a Software work. Stage 6 lists the field values."
+    echo "  4. Offer the optional note to the paper's authors, then close the run."
     exit 0
   fi
   echo "  waiting... (${attempt}/18)"

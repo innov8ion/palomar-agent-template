@@ -5,7 +5,8 @@ Reads project metadata from `formalization.yaml` (via Ruby stdlib YAML to avoid
 third-party Python dependencies), `CITATION.cff`, and optional `.arxiv/*/metadata.json`.
 
 Writes ONLY a local draft file (default: .palomar/author-email.txt). NEVER sends email.
-Always requires an explicit human-confirmed `--to` address.
+Always requires an explicit human-confirmed `--to` address, except with `--preview`, which
+writes the body before any address is confirmed and addresses nothing.
 """
 from __future__ import annotations
 
@@ -116,7 +117,29 @@ def format_text_block(text: str) -> str:
     return "\n\n".join(blocks) if blocks else "[TODO]"
 
 
-def print_unverified_candidates(root: pathlib.Path) -> None:
+def clean_points(values: list[str]) -> list[str]:
+    """One point to a line: join wrapped text, and drop a list marker typed by habit."""
+    points: list[str] = []
+    for raw in values or []:
+        text = re.sub(r"^[-*\u2022](\s+|$)", "", " ".join(str(raw).split()))
+        if text:
+            points.append(text)
+    return points
+
+
+def end_sentence(text: str) -> str:
+    """A sentence that is followed by another needs its full stop."""
+    text = text.strip()
+    # "… called "Example."" and "… (see Section 2.)" already end their sentence.
+    if not text or re.search(r"[.!?][\"'\u201d\u2019)\]]*$", text):
+        return text
+    return text + "."
+
+
+def print_unverified_candidates(root: pathlib.Path, stream=None, next_step: bool = True) -> None:
+    # On an error the list goes to stderr with the error. In a preview that succeeded it is part of
+    # the result, and goes to stdout with the rest, in order; the preview says what comes next itself.
+    stream = stream or sys.stderr
     arxiv_dir = root / ".arxiv"
     metas = sorted(arxiv_dir.glob("*/metadata.json")) if arxiv_dir.is_dir() else []
     found_any = False
@@ -132,15 +155,15 @@ def print_unverified_candidates(root: pathlib.Path) -> None:
             matches = [{"email": e, "file": "(legacy metadata)", "line": "?"} for e in legacy]
         if matches:
             found_any = True
-            print(f"Unverified email matches in .arxiv/{arxiv_id}:", file=sys.stderr)
+            print(f"Unverified email matches in .arxiv/{arxiv_id}:", file=stream)
             for m in matches:
-                print(f"  {m['email']}  ({m['file']}:{m['line']})", file=sys.stderr)
+                print(f"  {m['email']}  ({m['file']}:{m['line']})", file=stream)
     if not found_any:
-        print("No unverified email matches found under .arxiv/*/metadata.json.", file=sys.stderr)
+        print("No unverified email matches found under .arxiv/*/metadata.json.", file=stream)
     print(
-        "Confirm the corresponding author's email (e.g. via arXiv's 'view email' link on the abstract page) "
-        "and re-run with --to <confirmed-email>.",
-        file=sys.stderr,
+        "The owner confirms the address themselves: as printed on the paper's first page, or through "
+        "arXiv's 'view email' link on the abstract page." + (" Then run with --to <confirmed-email>." if next_step else ""),
+        file=stream,
     )
 
 
@@ -184,14 +207,57 @@ def has_outreach_record(root: pathlib.Path, source_id: str) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Draft a respectful author notification email (never sends).")
-    parser.add_argument("--to", default="", help="Human-confirmed recipient email address (required)")
+    parser.add_argument("--to", default="", help="Human-confirmed recipient email address (required, except with --preview)")
+    parser.add_argument(
+        "--preview",
+        action="store_true",
+        help="Write the draft body before any address is confirmed; addresses nothing. Run again with --to afterwards.",
+    )
     parser.add_argument("--repo", default="", help="GitHub repository URL (defaults to CITATION.cff repository-code)")
     parser.add_argument("--doi", default="", help="Zenodo DOI (e.g. 10.5281/zenodo.12345678)")
     parser.add_argument("--palomar-id", default="", help="Palomar Registry ID (e.g. PALOMAR-2026-11-29-000033)")
     parser.add_argument(
+        "--intro",
         "--affiliation",
+        dest="affiliation",
         default="",
-        help="Optional one-sentence self-introduction (otherwise leaves a [TODO] placeholder)",
+        help="The owner's one-sentence self-introduction (otherwise leaves a [TODO] placeholder)",
+    )
+    parser.add_argument(
+        "--thanks",
+        default="",
+        help="The owner's one line of thanks for what in the paper made the formalization possible "
+        "(otherwise leaves a [TODO] placeholder)",
+    )
+    parser.add_argument(
+        "--proved",
+        action="append",
+        default=[],
+        metavar="POINT",
+        help="One point of 'What is proved', in the paper's own terms. Give it once for each point "
+        "(otherwise status.scope is copied as it stands)",
+    )
+    parser.add_argument(
+        "--not-formalized",
+        action="append",
+        default=[],
+        metavar="POINT",
+        help="One part of the paper that is not formalized. Give it once for each part",
+    )
+    parser.add_argument(
+        "--differs",
+        action="append",
+        default=[],
+        metavar="POINT",
+        help="One difference from the paper that changes what a statement means or how the proof goes. "
+        "Give it once for each (otherwise fidelity.divergences is copied as it stands)",
+    )
+    parser.add_argument(
+        "--signature",
+        action="append",
+        default=[],
+        metavar="LINE",
+        help="A line the owner wants under their name, such as a website. May be given more than once",
     )
     parser.add_argument(
         "--out",
@@ -203,23 +269,31 @@ def main() -> int:
     root = pathlib.Path(__file__).resolve().parents[1]
 
     recipient_raw = args.to.strip()
-    if not recipient_raw:
-        print("error: --to <confirmed-email> is required (this script never picks a recipient automatically).", file=sys.stderr)
+    preview = args.preview
+    if preview and recipient_raw:
+        print("error: --preview writes the draft before an address is confirmed. Leave --to out, or drop --preview.", file=sys.stderr)
+        return 2
+    if not recipient_raw and not preview:
+        print(
+            "error: --to <confirmed-email> is required (this script never picks a recipient automatically). "
+            "To write the draft before the address is confirmed, use --preview.",
+            file=sys.stderr,
+        )
         print_unverified_candidates(root)
         return 2
     recipients = [addr.strip() for addr in recipient_raw.split(",") if addr.strip()]
-    if not recipients or any(not EMAIL_BASIC_RE.match(addr) for addr in recipients):
-        print(f"error: invalid --to email address(es): {recipient_raw!r}", file=sys.stderr)
-        return 2
+    if not preview:
+        if not recipients or any(not EMAIL_BASIC_RE.match(addr) for addr in recipients):
+            print(f"error: invalid --to email address(es): {recipient_raw!r}", file=sys.stderr)
+            return 2
+        dnc_entries = load_do_not_contact()
+        for addr in recipients:
+            matched = matches_do_not_contact(addr, dnc_entries)
+            if matched is not None:
+                print(f"error: refused recipient {addr!r} (matches do-not-contact entry {matched!r}).", file=sys.stderr)
+                return 1
     recipient_email = ", ".join(recipients)
     recipient_cli = ",".join(recipients)
-
-    dnc_entries = load_do_not_contact()
-    for addr in recipients:
-        matched = matches_do_not_contact(addr, dnc_entries)
-        if matched is not None:
-            print(f"error: refused recipient {addr!r} (matches do-not-contact entry {matched!r}).", file=sys.stderr)
-            return 1
 
     doi_arg = args.doi.strip()
     if doi_arg and not DOI_RE.match(doi_arg):
@@ -316,8 +390,29 @@ def main() -> int:
                     models.append(str(mod))
     model_str = ", ".join(models) if models else "[TODO: AI model/tool]"
 
-    scope_block = format_text_block(str(status.get("scope", "")).strip() or "[TODO: summarize exactly what is proved]")
-    divergences_block = format_text_block(str(fidelity.get("divergences", "")).strip() or "None known.")
+    # The middle of the note: three lists, one point to a line, written for the paper's authors.
+    # A list that was not given is copied from the metadata, which is written for readers of Lean.
+    proved = clean_points(args.proved)
+    not_formalized = clean_points(args.not_formalized)
+    differs = clean_points(args.differs)
+    copied: list[str] = []
+    if proved:
+        scope_block = "\n".join(f"- {point}" for point in proved)
+    else:
+        scope_block = format_text_block(str(status.get("scope", "")).strip() or "[TODO: summarize exactly what is proved]")
+        copied.append("status.scope")
+    if differs:
+        divergences_block = "\n".join(f"- {point}" for point in differs)
+    else:
+        divergences_block = format_text_block(str(fidelity.get("divergences", "")).strip() or "None known.")
+        copied.append("fidelity.divergences")
+    sections = [f"What is proved:\n{scope_block}"]
+    if not_formalized:
+        sections.append("Not formalized:\n" + "\n".join(f"- {point}" for point in not_formalized))
+        sections.append(f"Where it differs from the paper:\n{divergences_block}")
+    else:
+        sections.append(f"Where the formalization falls short of the paper, or differs from it:\n{divergences_block}")
+    middle = "\n\n".join(sections)
 
     if relationship == "formalizes":
         credit_sentence = "The results and the method of proof are yours, and they are credited to you throughout."
@@ -355,7 +450,10 @@ def main() -> int:
     else:
         review_sentence = "[TODO: describe current review status]"
 
-    intro_sentence = args.affiliation.strip() or "[TODO: brief one-sentence self-introduction]"
+    intro_sentence = end_sentence(args.affiliation) or "[TODO: brief one-sentence self-introduction]"
+    thanks_sentence = end_sentence(args.thanks) or (
+        "[TODO: add one specific thank-you line about what in the paper made formalization possible.]"
+    )
 
     links = []
     if repo_url:
@@ -367,9 +465,10 @@ def main() -> int:
         links.append(f"- Registry entry: https://palomar-registry.org/entry.html?id={palomar_id}")
     links_block = "\n".join(links) if links else "- Repository: [TODO: add GitHub / Zenodo / Palomar links]"
 
-    subject = f"Lean 4 formalization of {source_title}{id_suffix}"
+    subject = f'Lean 4 formalization of "{source_title}"{id_suffix}'
 
     sig_lines = ["With best regards,", sender_name]
+    sig_lines.extend(" ".join(line.split()) for line in args.signature if line.strip())
     if sender_orcid:
         sig_lines.append(f"ORCID: https://orcid.org/{sender_orcid}")
 
@@ -379,17 +478,11 @@ def main() -> int:
 
 {links_block}
 
-What is proved:
-
-{scope_block}
-
-Where the formalization falls short of the paper, or differs from it:
-
-{divergences_block}
+{middle}
 
 The formalization was produced with an AI coding agent ({model_str}) under my direction, and I am responsible for it. {review_sentence} If anything misrepresents your results, or if you would like the attribution or the description of your work worded differently, please tell me and I will change it.
 
-I am not asking for anything, and no reply is needed. [TODO: add one specific thank-you line about what in the paper made formalization possible.]
+I am not asking for anything, and no reply is needed. {thanks_sentence}
 
 {chr(10).join(sig_lines)}
 """
@@ -402,17 +495,26 @@ I am not asking for anything, and no reply is needed. [TODO: add one specific th
         out_path.parent.chmod(0o700)
     out_path.write_text(body, encoding="utf-8")
 
+    todo_count = body.count("[TODO")
     print(f"Draft written to: {out_path}")
-    print(f"To:               {recipient_email}")
+    print(f"To:               {recipient_email if recipients else '(not confirmed yet)'}")
     print(f"Subject:          {subject}")
+    if todo_count:
+        print(f"Still to fill in: {todo_count} [TODO] item(s) in the body (see --intro and --thanks).")
+    if copied:
+        print(
+            f"Copied as it stands: {' and '.join(copied)}, written for readers of Lean. For the paper's authors, "
+            "give --proved, --not-formalized and --differs, once for each point (docs/PROTOCOL.md, Stage 6, step 4)."
+        )
     print()
-    print("Next step (DRAFT ONLY — fill in any [TODO] items, verify recipient and From alias, and send manually):")
-    print("  Open the draft file in your mail client and save/review it in Drafts.")
-    print("  (Optional, if using Antigravity with the Gmail plugin:)")
-    print(
-        f"  gmail mutate create-draft --to {shlex.quote(recipient_cli)} "
-        f"--subject {shlex.quote(subject)} --body-file {shlex.quote(str(out_path))}"
-    )
+    if preview:
+        print("Preview only: no address is confirmed, and nothing is addressed or sent.")
+        print_unverified_candidates(root, sys.stdout, next_step=False)
+        print("Once the owner has confirmed the address, run this again with --to <confirmed-email> in place of --preview.")
+        return 0
+    print("Next step (DRAFT ONLY, never sent from here):")
+    print("  The owner creates the draft by hand in their mail client from the draft file, checks the From")
+    print("  address, and sends it. An agent creates the draft with a mail tool only if the owner asks.")
     sent_parts = ["python3", "scripts/author-contact.py", "sent", "--to", shlex.quote(recipient_cli)]
     if palomar_id:
         sent_parts.extend(["--palomar-id", shlex.quote(palomar_id)])

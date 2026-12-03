@@ -222,7 +222,7 @@ def main() -> int:
     if renamed_lean:
         print(f"Renamed {len(renamed_lean)} bundled .lean file(s) to .lean.txt so check-lean-sources.py passes.")
     if unverified_emails:
-        print("Unverified email matches in TeX source (confirm via arXiv 'view email' link before drafting):")
+        print("Unverified email matches in TeX source (the owner confirms an address before a note is addressed):")
         for m in unverified_emails:
             print(f"  {m['email']}  ({m['file']}:{m['line']})")
     print("TeX files (pass these explicit paths to statement-auditor; Grep/Glob skip hidden .arxiv/):")
