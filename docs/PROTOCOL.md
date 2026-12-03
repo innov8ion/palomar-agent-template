@@ -97,6 +97,9 @@ Table last checked 2026-11-30; the Antigravity row was reported from inside that
    - **Check parity under the proof's real imports now, before the audit.** Write `Solution.lean` with the same statements, `sorry` for proofs, and the imports the proof will really use (often all of Mathlib), then run `./scripts/check-statements.sh`. Lean can read identical text differently when the imports differ, for example by choosing another instance, and a statement that is already audited and pinned is the expensive place to find that out. If they differ, change `Challenge.lean` or its imports now, while that is still free.
    - `status.sorry_count` describes the submitted state. Fill it in when the proofs are complete; do not use it to track progress.
    - Fill `formalization.yaml` completely (pinned arXiv version URL in `sources`, honest `automation`, `fidelity.divergences`, `status.scope`).
+   - **Text that other sites display: two files, two forms.** Each site shows what it is given, in its own way:
+     - `formalization.yaml`: Palomar shows `project.name` as the entry's title and `project.description` as its abstract, as one paragraph of plain text. Write plain sentences, with mathematics in ordinary characters (`κ ≥ 400`, `n^2`). In the description, backticks around a Lean name are the one mark its page reads, and it shows the name as code. In the title they are shown as typed, so use none there. Any other Markdown, and any LaTeX, is shown as typed in both. (Palomar's entry page, as read on 2026-12-03.)
+     - `.zenodo.json`: Zenodo shows `description` as HTML. Put each paragraph in `<p>…</p>`, the paper's title in `<em>…</em>`, and the paper as a link, `<a href="https://arxiv.org/abs/<id>">arXiv:<id></a>`. Because it is HTML, write `&lt;`, `&gt;` and `&amp;` for `<`, `>` and `&` in the text itself (`n &gt; 10`). No Markdown and no LaTeX: the record's page loads MathJax, so a `$` in the text can change how what follows it is shown. A description with no tags is shown as one unbroken paragraph with no link. (Zenodo's record page, as read on 2026-12-03.) Say what the paper proves, what is formalized, and what is not, as `status.scope` does.
    - **Author identity: three files, three forms.** Write the lines the owner confirmed at Gate 1:
      - `formalization.yaml`, in `project.authors` and `project.responsible_maintainers`: the full name as one string, `"<Given names> <Family name>"`. These two fields are for people only. Never list a model, an agent, a session or a tool in either: what automation did is recorded under `automation.methods`.
      - `CITATION.cff`: `family-names: "<Family name>"`, `given-names: "<Given names>"`, and the ORCID as a full link, `orcid: "https://orcid.org/0000-0000-0000-0000"`.
@@ -194,7 +197,7 @@ Do not run the template update before this stage, or while the submission waits 
 
    **The submission card.** One message, filled in from this repository, with these parts in this order:
    - **Where.** `https://submit.palomar-registry.org/`, signed in with a GitHub account that has write access to the repository. The sign-in has to be finished within fifteen minutes, or the form discards what was typed.
-   - **The form's fields, and what to enter in each**, as a table:
+   - **The form's fields, and what to enter in each**, as a table. Put every value the owner will paste (the repository, the commit, the path) in code formatting, so that it copies exactly and nothing around it comes along:
 
      | Field | Enter |
      |---|---|
@@ -206,16 +209,54 @@ Do not run the template update before this stage, or while the submission waits 
      | Notes (optional) | the short block described next |
 
      For a new version of an entry already registered, add a row for **Existing Palomar ID** (`PALOMAR-YYYY-MM-DD-NNNNNN`), which the form keeps under "Enter an existing Palomar ID manually". Leave that row out for a new entry. These are the form's fields as last read on 2026-12-01. If the form shows a field this table lacks, say so and ask the owner. Do not guess.
-   - **Notes, as one short block to paste**, of about 80 to 150 words. Plain text, written from `formalization.yaml`, the comparator file and `Challenge.lean`, and from nothing else: the paper and the results formalized; each compared theorem by name, with one line on what it states; what is not included (`status.scope`); any divergence or added hypothesis that matters (`fidelity.divergences`); and related formalizations, if there are any. Nothing sensitive: Palomar's operators, GitHub and the model provider read the notes, and the review they inform becomes public on registration. And never the result of one run: nothing about CI, the preflight, or which kernels accepted the proof.
+   - **Notes, as one short block to paste**, of about 80 to 150 words, not counting the list of compared theorems. Plain text, written from `formalization.yaml`, the comparator file and `Challenge.lean`, and from nothing else: the paper and the results formalized; each compared theorem by name, with one line on what it states; what is not included (`status.scope`); any divergence or added hypothesis that matters (`fidelity.divergences`); and related formalizations, if there are any. Nothing sensitive: Palomar's operators, GitHub and the model provider read the notes, and the review they inform becomes public on registration. And never the result of one run: nothing about CI, the preflight, or which kernels accepted the proof.
+
+     Lay the notes out so that they read the same whether or not the form keeps line breaks, and give them to the owner in one fenced block, so that they copy whole:
+     - Plain characters only: no Markdown, no LaTeX, and no symbol that may not survive a paste. Write `>=`, not `≥`.
+     - One part to a paragraph. Each paragraph is a single line, with no line break inside it, and one blank line separates it from the next.
+     - The first paragraph names the paper and the results formalized. Every later part starts with its label: `Compared theorems (n):`, `Not included:`, `Divergences:`, `Related:`. A part with nothing to say is left out, label included.
+     - The compared theorems are a list, one line each: `- `, the full name of the declaration, a colon, and what it states. The list is as long as it has to be: never shorten the other parts, or drop a theorem, to keep the notes short. When several theorems state the same thing for different values, they may share one line that gives every name, or the first and the last with the count, and says what varies.
+
+     ```text
+     Formalizes <which results> of <authors>, "<title>" (arXiv:<id>v<n>).
+
+     Compared theorems (<n>):
+     - <Namespace.theorem_name>: <what it states, in one line>.
+     - <Namespace.other_theorem>: <what it states, in one line>.
+
+     Not included: <what the paper proves and this does not>.
+
+     Divergences: <each difference from the paper's statement that matters, and what it does to the claim>.
+
+     Related: <other formalizations of the same result, and how each differs>.
+     ```
    - **What you checked on `A`.** Said in the conversation, never in the notes: that `A` is pushed and is the newest commit on the default branch; that CI and both preflight jobs succeeded on `A`, with links to the runs; that no `TEMPLATE` value is left; the size of `Challenge.lean` against Palomar's limits (Stage 2 says where to read them); and, for a new entry, that `scripts/check-prior-work.py` finds no entry for the paper.
    - **What to expect.** How many declarations the form's preview should list, which is the number of `theorem_names` in the comparator file (say so if `definition_names` is not empty), so that the owner can stop if it differs. Then verification, the automated review, and the message that the review is ready. If nothing happens for a long time, wait; do not submit again.
-   - **Reminders.** Save the status link, and do not paste it into the conversation. To have the submission watched, either save the link yourself (`mkdir -p .palomar && chmod 700 .palomar`, put the link in `.palomar/token`, then `chmod 600 .palomar/token`), or run `python3 scripts/palomar-monitor.py --review` in your own terminal, where it asks for the link without showing it. Registering is permanent and is the owner's own click (Gate 3).
-2. Monitor verification and editorial review (read-only):
+   - **Reminders.** Save the status link, and do not paste it into the conversation. To have the agent watch the submission for you, save the link yourself and say that you have submitted: run `umask 077 && mkdir -p .palomar && cat > .palomar/token`, paste the link, press Enter and then Ctrl-D. Pasted that way, the link is in no command, so the shell's history does not keep it. To look yourself instead, open the status page, or run `python3 scripts/palomar-monitor.py --review` in your own terminal, where it asks for the link without showing it. Registering is permanent and is the owner's own click (Gate 3).
+2. **Watch the submission (read-only).** When the owner says they have submitted, start the watch yourself. Do not wait to be asked, and do not ask for the link:
    ```bash
-   python3 scripts/palomar-monitor.py --review
+   python3 -u scripts/palomar-monitor.py --wait < /dev/null
    ```
+   Run it as a background task. `-u` makes each line appear as it is printed, where a background task's output would otherwise stay empty until the end. `< /dev/null` keeps the monitor from stopping to ask for the link. It reads the link from `.palomar/token` or `$PALOMAR_TOKEN`, asks Palomar at Palomar's own pace, prints each change of status, and never prints the link. How it ends says what to do next:
+   - **Exit 0:** the review is ready, or the submission has settled. Tell the owner the status in one sentence, then:
+     - `review-ready`: run `python3 scripts/palomar-monitor.py --review < /dev/null`, give the owner the review's main points, and go on to step 3 or step 4.
+     - `registered`: go to step 4, "Once it is registered".
+     - `verification-failed`, `verification-error`, `review-failed` or `dispatch-lost`: run the same `--review` command, which also prints the whole status, tell the owner what it gives as the reason, and stop. Change nothing and submit nothing: whether to submit again is the owner's decision, and a waiting period may apply (step 1).
+     - `withdrawn`: say so and stop.
+   - **Exit 2, with a line that begins `error: set $PALOMAR_TOKEN`:** no link has been saved. Say so once, repeat the two choices from the card's Reminders, and wait; if the owner then saves it, start the watch again. The watch is optional: the owner may prefer to look at the status page themselves.
+   - **Exit 3:** the four-hour limit. Run it once more; a review can take longer. If it ends this way a second time, tell the owner the last status and ask whether to keep watching.
+   - **Exit 1:** a request failed. Read the message. If Palomar refused the link (`HTTP 401` or `HTTP 403`), tell the owner at once and ask them to save it again; if the network cannot be reached from where you run commands, tell the owner at once. Otherwise wait a few minutes and run it once more, and tell the owner what the message says if it fails again.
+   - The submission goes on at Palomar whether or not anything watches it. If the session is about to end while it waits, say so, and say that the watch can be started again in a new session.
+   - Never open `.palomar/token` yourself, with `cat`, an editor or a file-reading tool: the monitor is the only thing that reads it. If the owner pastes the link into the conversation, do not repeat it, and do not put it in a command or a file. Tell them once that it is now in the transcript, and ask them to save it themselves if they want the submission watched.
+   - What the monitor and the private review report is the result of one run of Palomar's pipeline. Say it in the conversation, and never write it into the repository's files. The `PALOMAR-…` ID of a registered entry is public, and Stage 6 records it.
 3. If Palomar requests changes, fix them on a new commit (re-auditing and updating `.audit-pin` if `Challenge.lean` changed), re-run preflight, and submit the new SHA.
 4. **Human Gate 3 (Permanent Registration):** Inspect the private review; when satisfied, click **Register** on your Palomar status page. Record the issued `PALOMAR-YYYY-MM-DD-NNNNNN v1` ID.
+   - **Once it is registered, the protocol is not finished: Stage 6 follows.** When the owner says they have clicked Register, or the watch reports `registered`, ask the owner for the ID if you do not have it (it is public, unlike the status link) and confirm the public record. This needs no link:
+     ```bash
+     python3 scripts/palomar-monitor.py --registered PALOMAR-YYYY-MM-DD-NNNNNN
+     ```
+     It prints the repository and the commit that the public entry names, and a checklist of what follows. Check that they are this repository and commit `A`. For a later version of an entry already registered, add `--version N`: without it the command reads version 1, which names the earlier commit. If it says that registration is under way (exit 3), the entry is not public yet. Tell the owner so, and that this has taken from 20 minutes to several hours; run the command again about every 20 minutes; and if the entry is still not public after about two hours, say so and ask the owner whether to keep checking.
+   - Then, in one message: give the owner the ID and the entry's address; say that Stage 6 is next and what it consists of (the Zenodo release at commit `A` and its DOI, the links in the Zenodo record, in ORCID and in the README, and the optional note to the paper's authors); say which of those steps are the owner's own; and ask whether to start. Never end the report at "registered", and never start Stage 6 without the owner's yes: its first command publishes a release.
 
 ---
 
