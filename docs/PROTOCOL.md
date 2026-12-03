@@ -97,6 +97,9 @@ Table last checked 2026-11-30; the Antigravity row was reported from inside that
    - **Check parity under the proof's real imports now, before the audit.** Write `Solution.lean` with the same statements, `sorry` for proofs, and the imports the proof will really use (often all of Mathlib), then run `./scripts/check-statements.sh`. Lean can read identical text differently when the imports differ, for example by choosing another instance, and a statement that is already audited and pinned is the expensive place to find that out. If they differ, change `Challenge.lean` or its imports now, while that is still free.
    - `status.sorry_count` describes the submitted state. Fill it in when the proofs are complete; do not use it to track progress.
    - Fill `formalization.yaml` completely (pinned arXiv version URL in `sources`, honest `automation`, `fidelity.divergences`, `status.scope`).
+   - **Text that other sites display: two files, two forms.** Each site shows what it is given, in its own way:
+     - `formalization.yaml`: Palomar shows `project.name` as the entry's title and `project.description` as its abstract, as one paragraph of plain text. Write plain sentences, with mathematics in ordinary characters (`κ ≥ 400`, `n^2`). Backticks around a Lean name are the one mark its page reads, and it shows the name as code. Any other Markdown, and any LaTeX, is shown as typed. (Palomar's entry page, as read on 2026-12-03.)
+     - `.zenodo.json`: Zenodo shows `description` as HTML. Put each paragraph in `<p>…</p>`, the paper's title in `<em>…</em>`, and the paper as a link, `<a href="https://arxiv.org/abs/<id>">arXiv:<id></a>`. No Markdown and no LaTeX. A description with no tags is shown as one unbroken paragraph with no link. Say what the paper proves, what is formalized, and what is not, as `status.scope` does.
    - **Author identity: three files, three forms.** Write the lines the owner confirmed at Gate 1:
      - `formalization.yaml`, in `project.authors` and `project.responsible_maintainers`: the full name as one string, `"<Given names> <Family name>"`. These two fields are for people only. Never list a model, an agent, a session or a tool in either: what automation did is recorded under `automation.methods`.
      - `CITATION.cff`: `family-names: "<Family name>"`, `given-names: "<Given names>"`, and the ORCID as a full link, `orcid: "https://orcid.org/0000-0000-0000-0000"`.
@@ -194,7 +197,7 @@ Do not run the template update before this stage, or while the submission waits 
 
    **The submission card.** One message, filled in from this repository, with these parts in this order:
    - **Where.** `https://submit.palomar-registry.org/`, signed in with a GitHub account that has write access to the repository. The sign-in has to be finished within fifteen minutes, or the form discards what was typed.
-   - **The form's fields, and what to enter in each**, as a table:
+   - **The form's fields, and what to enter in each**, as a table. Put every value the owner will paste (the repository, the commit, the path) in code formatting, so that it copies exactly and nothing around it comes along:
 
      | Field | Enter |
      |---|---|
