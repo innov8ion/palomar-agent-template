@@ -138,7 +138,9 @@ PY
 )
   fi
   if [ -n "$doi" ]; then
-    echo "Zenodo record minted! Version DOI / All-versions DOI: $doi"
+    echo "Zenodo record minted."
+    echo "  DOI of this version: ${doi%% *}"
+    echo "  All-versions DOI:    ${doi##* }"
     echo "Post-release checklist:"
     echo "  1. Edit the Zenodo record metadata (no new version) to add the Palomar URL."
     echo "  2. Add the all-versions DOI to ORCID manually and verify visibility, role, and citation format."

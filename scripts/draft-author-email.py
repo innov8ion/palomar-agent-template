@@ -85,17 +85,35 @@ def format_source_id(raw_id: str) -> str:
     return raw_id
 
 
-def format_bullet_block(text: str) -> str:
-    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-    if not lines:
-        return "- [TODO]"
-    out = []
-    for ln in lines:
-        if ln.startswith(("- ", "* ")):
-            out.append(f"- {ln[2:].strip()}")
-        else:
-            out.append(f"- {ln}")
-    return "\n".join(out)
+def format_text_block(text: str) -> str:
+    """Lay a metadata field out for a plain-text email.
+
+    Prose stays prose: lines with no list marker are joined into one paragraph,
+    whatever way the YAML wrapped them. Lines that start with "- " or "* " become
+    a list, and an unmarked line after an item continues that item. Blank lines
+    separate paragraphs.
+    """
+    blocks: list[str] = []
+    for para in re.split(r"\n\s*\n", text.strip()):
+        lines = [ln.strip() for ln in para.splitlines() if ln.strip()]
+        if not lines:
+            continue
+        if not any(ln.startswith(("- ", "* ")) for ln in lines):
+            blocks.append(" ".join(lines))
+            continue
+        lead: list[str] = []
+        items: list[str] = []
+        for ln in lines:
+            if ln.startswith(("- ", "* ")):
+                items.append(ln[2:].strip())
+            elif items:
+                items[-1] += " " + ln
+            else:
+                lead.append(ln)
+        out = [" ".join(lead)] if lead else []
+        out.extend(f"- {item}" for item in items)
+        blocks.append("\n".join(out))
+    return "\n\n".join(blocks) if blocks else "[TODO]"
 
 
 def print_unverified_candidates(root: pathlib.Path) -> None:
@@ -298,8 +316,8 @@ def main() -> int:
                     models.append(str(mod))
     model_str = ", ".join(models) if models else "[TODO: AI model/tool]"
 
-    scope_block = format_bullet_block(str(status.get("scope", "")).strip() or "[TODO: summarize exactly what is proved]")
-    divergences_block = format_bullet_block(str(fidelity.get("divergences", "")).strip() or "None known.")
+    scope_block = format_text_block(str(status.get("scope", "")).strip() or "[TODO: summarize exactly what is proved]")
+    divergences_block = format_text_block(str(fidelity.get("divergences", "")).strip() or "None known.")
 
     if relationship == "formalizes":
         credit_sentence = "The results and the method of proof are yours, and they are credited to you throughout."
@@ -319,6 +337,8 @@ def main() -> int:
     ]
     if review_status == "unreviewed":
         review_sentence = "No expert has reviewed it yet."
+    elif review_status == "self-assessed":
+        review_sentence = "No independent expert has reviewed it yet."
     elif review_status in ("expert-reviewed", "peer-reviewed"):
         if reviewers:
             review_sentence = f"It has been reviewed by {fmt_name_list(reviewers)}."
