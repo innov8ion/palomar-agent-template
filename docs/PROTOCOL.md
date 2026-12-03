@@ -207,6 +207,26 @@ Do not run the template update before this stage, or while the submission waits 
 
      For a new version of an entry already registered, add a row for **Existing Palomar ID** (`PALOMAR-YYYY-MM-DD-NNNNNN`), which the form keeps under "Enter an existing Palomar ID manually". Leave that row out for a new entry. These are the form's fields as last read on 2026-12-01. If the form shows a field this table lacks, say so and ask the owner. Do not guess.
    - **Notes, as one short block to paste**, of about 80 to 150 words. Plain text, written from `formalization.yaml`, the comparator file and `Challenge.lean`, and from nothing else: the paper and the results formalized; each compared theorem by name, with one line on what it states; what is not included (`status.scope`); any divergence or added hypothesis that matters (`fidelity.divergences`); and related formalizations, if there are any. Nothing sensitive: Palomar's operators, GitHub and the model provider read the notes, and the review they inform becomes public on registration. And never the result of one run: nothing about CI, the preflight, or which kernels accepted the proof.
+
+     Lay the notes out so that they read the same whether or not the form keeps line breaks, and give them to the owner in one fenced block, so that they copy whole:
+     - Plain characters only: no Markdown, no LaTeX, and no symbol that may not survive a paste. Write `>=`, not `≥`.
+     - One part to a paragraph. Each paragraph is a single line, with no line break inside it, and one blank line separates it from the next.
+     - The first paragraph names the paper and the results formalized. Every later part starts with its label: `Compared theorems (n):`, `Not included:`, `Divergences:`, `Related:`. A part with nothing to say is left out, label included.
+     - The compared theorems are a list, one line each: `- `, the full name of the declaration, a colon, and what it states.
+
+     ```text
+     Formalizes <which results> of <authors>, "<title>" (arXiv:<id>v<n>).
+
+     Compared theorems (<n>):
+     - <Namespace.theorem_name>: <what it states, in one line>.
+     - <Namespace.other_theorem>: <what it states, in one line>.
+
+     Not included: <what the paper proves and this does not>.
+
+     Divergences: <each difference from the paper's statement that matters, and what it does to the claim>.
+
+     Related: <other formalizations of the same result, and how each differs>.
+     ```
    - **What you checked on `A`.** Said in the conversation, never in the notes: that `A` is pushed and is the newest commit on the default branch; that CI and both preflight jobs succeeded on `A`, with links to the runs; that no `TEMPLATE` value is left; the size of `Challenge.lean` against Palomar's limits (Stage 2 says where to read them); and, for a new entry, that `scripts/check-prior-work.py` finds no entry for the paper.
    - **What to expect.** How many declarations the form's preview should list, which is the number of `theorem_names` in the comparator file (say so if `definition_names` is not empty), so that the owner can stop if it differs. Then verification, the automated review, and the message that the review is ready. If nothing happens for a long time, wait; do not submit again.
    - **Reminders.** Save the status link, and do not paste it into the conversation. To have the agent watch the submission for you, save the link yourself and say that you have submitted: run `umask 077 && mkdir -p .palomar && cat > .palomar/token`, paste the link, press Enter and then Ctrl-D. Pasted that way, the link is in no command, so the shell's history does not keep it. To look yourself instead, open the status page, or run `python3 scripts/palomar-monitor.py --review` in your own terminal, where it asks for the link without showing it. Registering is permanent and is the owner's own click (Gate 3).
