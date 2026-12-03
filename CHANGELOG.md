@@ -2,6 +2,11 @@
 
 ## 0.14.3 — 2026-12-02
 
+Fixed:
+- `scripts/draft-author-email.py` put `- ` in front of every line of `status.scope` and `fidelity.divergences`, so a field that held one paragraph became a list of one item, and a wrapped paragraph one item per line. Prose now stays a paragraph, and only lines that carry a list marker become a list.
+- The same script did not know `review.status: "self-assessed"`, the value this template's own `formalization.yaml` suggests, and left `[TODO: describe current review status]` in the body of the draft. It now writes "No independent expert has reviewed it yet."
+- `scripts/release.sh` printed the DOI of the version and the all-versions DOI on one line under one label. Each has its own labelled line.
+
 New:
 - Stage 5, step 2: once the owner says they have submitted, the agent starts the read-only watch itself (`python3 -u scripts/palomar-monitor.py --wait < /dev/null`) and acts on how it ends: review ready, registered, a failed status, no link saved, the four-hour limit (one more run, then the owner is asked), or a failed request. Until now the step named the monitor and left it to the agent to think of running it, so a submission could sit unwatched, or the agent could ask for the status link. The agent never asks for the link, never opens `.palomar/token`, and never puts a pasted link in a command or a file.
 - Stage 5, step 4: registration is no longer where the agent's report ends. Once the entry is registered the agent confirms the public record with `scripts/palomar-monitor.py --registered <ID>`, which needs no link and has printed the follow-up checklist since it was added, tells the owner that Stage 6 is next and what it consists of, and asks whether to start. Until now nothing in the protocol named that command or said to hand over, and an agent stopped at "Registration is complete".
@@ -10,6 +15,8 @@ Clarified:
 - The submission card's Reminders say which choice lets the agent watch (the owner saves the link in `.palomar/token`, by a paste that leaves it out of the shell's history) and which is for looking oneself.
 - What stays out of the repository's files is the private status and review output. The public `PALOMAR-…` ID is recorded in Stage 6.
 - The submission card's notes have a layout: plain characters only, one part to a paragraph with a blank line between, a label at the start of every part after the first, and the compared theorems as a list. A skeleton is given. Until now the rule said "plain text" and nothing more, and the labelled parts could come out run together. The length, about 80 to 150 words, no longer counts the list of compared theorems, which is as long as it has to be: with thirteen theorems the two instructions could not both be met. Theorems that state the same thing for different values may share a line.
+- Stage 2 says how to write the text that other sites display. Palomar shows `project.name` and `project.description` as one paragraph of plain text, and reads backticks around a name as code and nothing else. Zenodo shows the `description` in `.zenodo.json` as HTML, so paragraphs, the paper's title and the link to the paper are written with `<p>`, `<em>` and `<a>`. Until now the template said nothing about either, and a description written as a bare sentence was archived with no link to the paper.
+- The submission card gives every value the owner pastes (the repository, the commit, the path) in code formatting.
 
 This changes Stage 5 and the submission guardrails, so `./scripts/update-guidance.sh` stops for the owner (exit 3) before applying it.
 
