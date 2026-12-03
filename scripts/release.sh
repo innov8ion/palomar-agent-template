@@ -92,12 +92,6 @@ if [ -f "$root/.palomar/outreach.json" ] && [ -f "$tmpdir/formalization.yaml" ];
   python3 "$root/scripts/author-contact.py" status --check-yaml "$tmpdir/formalization.yaml" || true
 fi
 
-if [ -z "$confirmed" ] && [ ! -t 0 ]; then
-  echo "error: release.sh asks for the tag to be typed, and there is no terminal to type it in." >&2
-  echo "Run it in a terminal, or, once the owner has said yes to this release, add: --confirm $tag" >&2
-  exit 1
-fi
-
 echo
 echo "Ready to publish a permanent public release (and trigger Zenodo DOI minting):"
 echo "  Repository: $repo"
@@ -105,6 +99,14 @@ echo "  Tag:        $tag"
 echo "  Commit:     $target_sha"
 echo "  Title:      $title"
 echo
+# The four lines above come before this refusal on purpose: where there is no terminal, a run
+# without --confirm is the check, and those lines are what the owner is shown and asked about.
+if [ -z "$confirmed" ] && [ ! -t 0 ]; then
+  echo "Nothing was created: the script asks for the tag to be typed, and there is no terminal to type it in." >&2
+  echo "Stop here. Show the owner the four lines above and ask whether to publish this release." >&2
+  echo "Pass --confirm $tag only after they answer yes to that question, in this conversation." >&2
+  exit 1
+fi
 if [ -n "$confirmed" ]; then
   echo "Confirmed with --confirm $confirmed."
 else

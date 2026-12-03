@@ -121,9 +121,7 @@ def clean_points(values: list[str]) -> list[str]:
     """One point to a line: join wrapped text, and drop a list marker typed by habit."""
     points: list[str] = []
     for raw in values or []:
-        text = " ".join(str(raw).split())
-        if text.startswith(("- ", "* ")):
-            text = text[2:].strip()
+        text = re.sub(r"^[-*\u2022](\s+|$)", "", " ".join(str(raw).split()))
         if text:
             points.append(text)
     return points
@@ -132,12 +130,15 @@ def clean_points(values: list[str]) -> list[str]:
 def end_sentence(text: str) -> str:
     """A sentence that is followed by another needs its full stop."""
     text = text.strip()
-    return text if not text or text[-1] in ".!?" else text + "."
+    # "… called "Example."" and "… (see Section 2.)" already end their sentence.
+    if not text or re.search(r"[.!?][\"'\u201d\u2019)\]]*$", text):
+        return text
+    return text + "."
 
 
-def print_unverified_candidates(root: pathlib.Path, stream=None) -> None:
+def print_unverified_candidates(root: pathlib.Path, stream=None, next_step: bool = True) -> None:
     # On an error the list goes to stderr with the error. In a preview that succeeded it is part of
-    # the result, and goes to stdout with the rest, in order.
+    # the result, and goes to stdout with the rest, in order; the preview says what comes next itself.
     stream = stream or sys.stderr
     arxiv_dir = root / ".arxiv"
     metas = sorted(arxiv_dir.glob("*/metadata.json")) if arxiv_dir.is_dir() else []
@@ -161,7 +162,7 @@ def print_unverified_candidates(root: pathlib.Path, stream=None) -> None:
         print("No unverified email matches found under .arxiv/*/metadata.json.", file=stream)
     print(
         "The owner confirms the address themselves: as printed on the paper's first page, or through "
-        "arXiv's 'view email' link on the abstract page. Then run with --to <confirmed-email>.",
+        "arXiv's 'view email' link on the abstract page." + (" Then run with --to <confirmed-email>." if next_step else ""),
         file=stream,
     )
 
@@ -508,7 +509,7 @@ I am not asking for anything, and no reply is needed. {thanks_sentence}
     print()
     if preview:
         print("Preview only: no address is confirmed, and nothing is addressed or sent.")
-        print_unverified_candidates(root, sys.stdout)
+        print_unverified_candidates(root, sys.stdout, next_step=False)
         print("Once the owner has confirmed the address, run this again with --to <confirmed-email> in place of --preview.")
         return 0
     print("Next step (DRAFT ONLY, never sent from here):")
