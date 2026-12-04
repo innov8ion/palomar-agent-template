@@ -14,7 +14,7 @@ Before Stage 5, skip the update but not the model check. From the push of commit
 
 ## Owner Decisions
 
-When a decision is the owner's, ask one question at a time, after the report and not inside it. Use your harness's question tool where it suits the question, with the recommended option first; otherwise end with the question on its own line and lettered choices, recommended first. Gate 1 is one question: the whole recommendation, accepted with a yes, with details such as the title proposed inside it. A new owner's identity (name, ORCID, the address on commits) is confirmed in a message of its own straight after, because a yes to a plan is not an answer about an ORCID (`docs/PROTOCOL.md`, Stage 1). This is about how to ask, not how often: never turn a status report into a question, and never ask what the protocol lets you decide.
+When a decision is the owner's, ask one question at a time, after the report and not inside it. Use your harness's question tool where it suits the question, with the recommended option first; otherwise end with the question on its own line and lettered choices, recommended first. Gate 1 is one question: the whole recommendation, accepted with a yes, with details such as the two titles proposed inside it. A new owner's identity (name, ORCID, the address on commits) is confirmed in a message of its own straight after, because a yes to a plan is not an answer about an ORCID (`docs/PROTOCOL.md`, Stage 1). This is about how to ask, not how often: never turn a status report into a question, and never ask what the protocol lets you decide.
 
 ## Authoritative Upstream Policy (Never Paraphrase)
 
