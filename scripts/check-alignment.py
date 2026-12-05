@@ -29,8 +29,9 @@ ROW_KEYS = ("source", "lean", "module", "status", "note")
 # A relationship that makes a source one whose results the table lists.
 SOURCE_BASED = {"formalizes", "adapts", "independently-proves"}
 ARXIV_RE = re.compile(r"(\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(?:v\d+)?")
-# Something in a row's `source` that names a work: an identifier, or a year beside an author.
-PAPER_RE = re.compile(r"arXiv:|doi:|10\.\d{4,}/|\b(?:19|20)\d{2}\b")
+# Something in a row's `source` that names a work: an identifier, or a year beside an author. A
+# theorem that is in no paper says "this formalization".
+PAPER_RE = re.compile(r"arXiv:|doi:|10\.\d{4,}/|\b(?:19|20)\d{2}\b|\bthis formalization\b", re.IGNORECASE)
 
 
 def load_yaml(path: pathlib.Path):
@@ -100,14 +101,14 @@ def main() -> int:
         print("WARNINGS: 1 (this check never fails; read each one)")
         print("  - there is no results table: nothing says, result by result, what is formalized")
         return 0
-    if any(text(row.get(key)).startswith("TEMPLATE") for row in rows if isinstance(row, dict) for key in ROW_KEYS):
+    if all(isinstance(row, dict) and text(row.get("source")).startswith("TEMPLATE") for row in rows):
         print("check-alignment: the results table still holds the template's placeholders; nothing to check yet.")
         return 0
 
     sources = [source for source in document.get("sources") or [] if isinstance(source, dict)]
     original = any(text(source.get("type")) == "original-proof" for source in sources)
     listed = [source for source in sources if text(source.get("relationship")) in SOURCE_BASED]
-    arxiv_ids = {match.group(1) for source in listed for match in [ARXIV_RE.search(text(source.get("id")) or text(source.get("location")))] if match}
+    arxiv_ids = {match.group(1) for source in listed for match in [ARXIV_RE.search(f"{text(source.get('id'))} {text(source.get('location'))}")] if match}
 
     counts = dict.fromkeys(STATUS_WORDS, 0)
     named: set[str] = set()
@@ -129,6 +130,9 @@ def main() -> int:
         word = status_word(status) if status else None
         names = lean_names(lean)
         named.update(names)
+        for key in ROW_KEYS:
+            if text(row.get(key)).startswith("TEMPLATE"):
+                flag(f"still has the template's placeholder in {key}", number)
         for key in ("source", "lean", "module", "status"):
             if not (text(row.get(key)) or (key == "lean" and isinstance(lean, list) and lean)):
                 flag(f"has no {key}", number)
@@ -137,7 +141,7 @@ def main() -> int:
             flag("has no note, and its status needs one: what is left out, what differs, or why", number)
         if source:
             if source in seen_sources:
-                flag("repeats the source of an earlier row; one row for each result, with every declaration that states it in that row's lean, and a second row only where the parts differ in status", number)
+                flag("repeats the source of an earlier row; one row for each result, with every declaration that states it in that row's lean, and a second row only where the parts differ in status, each naming its part in source", number)
             seen_sources.setdefault(source, number)
             if arxiv_ids and not any(arxiv_id in source for arxiv_id in arxiv_ids) and not PAPER_RE.search(source):
                 flag("does not name the paper before the label; a bare \"Theorem 1\" could be another paper's", number)
@@ -150,8 +154,11 @@ def main() -> int:
                 flag("is \"not formalized\" and names a Lean declaration; write lean: \"none\", or give the row another status", number)
             if text(row.get("module")).lower() not in ("none", ""):
                 flag("is \"not formalized\" and names a module; write module: \"none\"", number)
-        elif word and not names:
-            flag(f"has a status other than \"not formalized\" and names no Lean declaration", number)
+        elif word:
+            if not names:
+                flag("has a status other than \"not formalized\" and names no Lean declaration", number)
+            if text(row.get("module")).lower() in ("none", "n/a"):
+                flag("has a status other than \"not formalized\" and no module; name the module that holds the declaration", number)
 
     for kind, numbers in found.items():
         shown = ", ".join(str(number) for number in numbers[:12]) + (f" and {len(numbers) - 12} more" if len(numbers) > 12 else "")
@@ -172,16 +179,22 @@ def main() -> int:
             warn(f"compared theorem {name} has no row: every theorem of {comparator_path.name} is a result the table should list")
     if compared:
         extra = sorted(name for name in named if name not in compared and f"{namespace}.{name}" not in compared)
-        for name in extra:
-            notes.append(f"{name} is in the table and is not a compared theorem; if that is meant, the row's note should say so")
+        if extra:
+            shown = ", ".join(extra[:8]) + (f" and {len(extra) - 8} more" if len(extra) > 8 else "")
+            notes.append(
+                f"in the table and not among the compared theorems: {shown}. "
+                "If that is meant, each row's note should say so"
+            )
 
     # What the table says about itself.
     inventory = alignment.get("inventory")
     if inventory is None:
-        notes.append(
-            "alignment.inventory is not set, so a reader takes the table as a list of what was formalized, "
-            f"not of the paper's results. Set it to \"{INVENTORY}\" only once every result of the paper has a row"
-        )
+        # An original proof has no paper whose results could be listed, and is not asked for the line.
+        if not original:
+            notes.append(
+                "alignment.inventory is not set, so a reader takes the table as a list of what was formalized, "
+                f"not of the paper's results. Set it to \"{INVENTORY}\" only once every result of the paper has a row"
+            )
     elif inventory != INVENTORY:
         warn(f"alignment.inventory is {json.dumps(inventory)}; the one value a reader knows is \"{INVENTORY}\"")
     else:
@@ -189,7 +202,7 @@ def main() -> int:
             warn("alignment.inventory is set for an original proof, which has no paper whose results could be listed; remove it")
         elif not listed:
             warn("alignment.inventory is set, and no source has the relationship formalizes, adapts or independently-proves")
-        if counts["not formalized"] == 0 and counts["partial"] == 0:
+        if counts["proved"] == len(rows):
             notes.append(
                 "the table says every result of the paper is formalized in full. "
                 "Check that status.scope says the same, and that the Statement Audit read the paper for results with no row"

@@ -87,6 +87,23 @@ shows "not formalized with a module" 'row 1: is "not formalized" and names a mod
 shows "another status with no declaration" 'row 2: has a status other than "not formalized" and names no Lean declaration'
 shows "a status that needs a note and has none" "row 3: has no note, and its status needs one"
 
+# A row that was "not formalized" and now has a declaration, with its module left as "none".
+{
+  row "arXiv:2601.12345v2, Theorem 1" "P.main, P.second" "none" "proved" ""
+} | metadata
+run
+shows "a declaration with no module" 'row 1: has a status other than "not formalized" and no module'
+
+# A placeholder left in one row: it is said, and the other rows are still checked.
+{
+  row "arXiv:2601.12345v2, Theorem 1" "P.main" "P.Basic" "done" ""
+  row "arXiv:2601.12345v2, Corollary 2" "P.second" "P.Basic" "proved" "TEMPLATE: explain the correspondence and any qualifications"
+} | metadata
+run
+lacks "one placeholder does not skip the check" "nothing to check yet"
+shows "the placeholder is said" "row 2: still has the template's placeholder in note"
+shows "and the other rows are checked" "row 1: has a status that does not start with one of"
+
 # A compared theorem with no row; a declaration that is not compared.
 {
   row "arXiv:2601.12345v2, Theorem 1" "P.main" "P.Basic" "proved" ""
@@ -94,7 +111,16 @@ shows "a status that needs a note and has none" "row 3: has no note, and its sta
 } | metadata
 run
 shows "a compared theorem with no row" "compared theorem P.second has no row"
-shows "a declaration that is not compared is a note" "note: P.helper is in the table and is not a compared theorem"
+shows "a declaration that is not compared is a note" "note: in the table and not among the compared theorems: P.helper."
+
+# Several such declarations share one note.
+{
+  row "arXiv:2601.12345v2, Theorem 1" "P.main, P.second" "P.Basic" "proved" ""
+  row "arXiv:2601.12345v2, Lemma 5" "P.helper, P.other" "P.Lemmas.Helper" "proved" ""
+} | metadata
+run
+shows "several declarations that are not compared share one note" "not among the compared theorems: P.helper, P.other."
+expect "and it is one line" "$(printf '%s\n' "$out" | grep -c 'not among the compared theorems')" 1
 
 # The source names the paper.
 {
@@ -104,6 +130,17 @@ shows "a declaration that is not compared is a note" "note: P.helper is in the t
 run
 shows "a bare label" "row 1: does not name the paper before the label"
 lacks "another work named with its year is accepted" "rows 1, 2"
+{
+  row "arxiv:2401.00001, Theorem 3 (cited in the paper)" "P.main" "P.Basic" "proved" ""
+  row "This formalization: the hypotheses can hold together" "P.second" "P.Basic" "proved" ""
+} | metadata
+run
+shows "a lower-case identifier and a theorem of this formalization are accepted" "OK: no warnings."
+
+# The paper's arXiv number is found in a source's location when its id is a DOI.
+printf 'sources:\n  - title: "A paper"\n    id: "doi:10.1000/j.2026.001"\n    location: "https://arxiv.org/abs/2601.12345v2"\n    relationship: "formalizes"\nalignment:\n  namespace: "P"\n  statements:\n    - source: "Theorem 1"\n      lean: "P.main, P.second"\n      module: "P.Basic"\n      status: "proved"\n      note: ""\n' > "$work/formalization.yaml"
+run
+shows "a bare label is still caught when the id is a DOI" "row 1: does not name the paper before the label"
 
 # The same source twice.
 {
@@ -123,6 +160,18 @@ shows "an inventory value no reader knows" 'alignment.inventory is "complete"'
 '
 run
 shows "an inventory for an original proof" "alignment.inventory is set for an original proof"
+{ row "A new theorem" "P.main, P.second" "P.Basic" "proved" ""; } | RELATIONSHIP=other SOURCE_EXTRA='    type: "original-proof"
+' metadata
+run
+lacks "an original proof is not asked for an inventory" "alignment.inventory is not set"
+shows "and has no warnings" "OK: no warnings."
+{
+  row "arXiv:2601.12345v2, Theorem 1" "P.main" "P.Basic" "proved" ""
+  row "arXiv:2601.12345v2, Corollary 2" "P.second" "P.Basic" "adapted" "For finite graphs only."
+} | metadata '  inventory: "all-results"
+'
+run
+lacks "a whole list with an adapted row is not called formalized in full" "formalized in full"
 { row "arXiv:2601.12345v2, Theorem 1" "P.main, P.second" "P.Basic" "proved" ""; } | RELATIONSHIP=background metadata '  inventory: "all-results"
 '
 run
