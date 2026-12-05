@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.19.0 — 2026-12-05
+
+From the second release of a registered formalization. The release script ended, as it always had, with three steps for the owner: edit the Zenodo record, add the work to ORCID, link both in the README. None of the first two was left. The record already named the Palomar entry, because `.zenodo.json` had carried it since the first release, and the ORCID entry names the all-versions DOI, which does not change. The third was one commit, needed only because the README named each version. The list was printed without looking, and the owner took it for work.
+
+New:
+- **`python3 scripts/after-release.py` says what is left, by looking.** One line each for the Zenodo record, this repository's files and the ORCID record, marked `NOTHING TO DO`, `TO DO` or `NOT CHECKED`, with the reason. It reads Zenodo's public record, the three files, and the public ORCID record of each author whose ORCID iD is in `.zenodo.json`. It signs in nowhere, sends no token, and changes neither record. Something it could not read is `NOT CHECKED`, never "nothing to do". Exit 0 means nothing is left; exit 3 means something is, or something was not checked.
+- **`scripts/release.sh` ends with those lines** in place of the fixed list. If the check cannot run, it prints the full list as before, with "unless it is already there" on each step.
+- **`after-release.py --write` writes the part of commit `B` that is mechanical:** the all-versions DOI as the top-level `doi:` line of `CITATION.cff`, and the Palomar entry under `related_identifiers` in `.zenodo.json`, each only where it is missing. It prints the two links the README needs and leaves the README to the agent. It commits nothing and pushes nothing.
+- **The README names no version** (`docs/PROTOCOL.md`, Stage 6, step 3): the Palomar entry without a version number, and the all-versions DOI without the DOI of one version beside it. Such a README is right for every release, so a later release needs no commit. The earlier text allowed the version's DOI beside the other.
+- **A later release usually ends at the DOI.** Stage 6, step 3 now says so: where the lines leave nothing, the agent says that in one line and goes on to the note to the authors. It makes no commit for a release that leaves nothing to write.
+- **The record is found by the all-versions DOI where the files have one,** and by the archive title only before that. A record whose title the owner changed by hand is still found, and the difference is reported, since `.zenodo.json` and `CITATION.cff` are then due to follow the record.
+- **`./scripts/update-guidance.sh` says which scripts are missing or differ.** It still copies guidance only. After the list of guidance files it now names each script the template has and this repository lacks, and each that differs from the template's, so that an agent learns that a named command is missing before a stage relies on it. Nothing is said when the scripts are the same.
+- `python3 scripts/palomar-monitor.py --registered` prints the README links without a version number, and points to `after-release.py` for what follows the release.
+
+Unchanged:
+- Whose each step is. The edit of the Zenodo record and the ORCID entry are the owner's, made by hand or filled in the owner's browser on their yes; no script signs in, and none uses a token for either. The push of commit `B` waits for the owner's yes.
+- The edit of the Zenodo record after a first release. Commit `A` cannot name its own entry, so the first record cannot carry it.
+- The release itself: the checks before it, the question, `--confirm`.
+- A repository whose README names its versions keeps it. The check does not ask for the lines to be removed; it asks only that the entry and the all-versions DOI are linked.
+
+This changes Stage 6 and the release guardrails in `AGENTS.md`, so `./scripts/update-guidance.sh` stops for the owner (exit 3) before applying it. The update brings the guidance only. A repository made from an earlier version has no `after-release.py`, and its release script prints the three steps whether or not they are left: Stage 6 says to read the public record and the files there before telling the owner that anything is theirs to do.
+
 ## 0.18.0 — 2026-12-04
 
 From one owner's evening with the step that saves the Palomar status link, and from the submission form as it now is.
