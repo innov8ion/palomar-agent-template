@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.15.1 — 2026-12-04
+
+From the first time a registered entry was taken to a second version: its repository had a registry title and a different archive title, each as its owner wanted it, and the submission card's rule would have stopped for that.
+
+Fixed:
+- **Gate 1 settles two titles, not one.** The registry title is `project.name` in `formalization.yaml` and names the result. The archive title is `title` in `CITATION.cff` and `.zenodo.json` and names the formalization as a work. They may be the same. Until now Gate 1 asked for one title for all three files, Stage 6 told the agent to copy a title the owner changed in the archive's record into two of them, and the Stage 5 card of the next version then stopped because the three no longer agreed. Each rule was reasonable alone; together they made an owner's own choice a fault.
+- **The submission card shows both titles** and stops only when a title is not the one the owner settled for it, when `CITATION.cff` and `.zenodo.json` disagree on the archive title or on the ORCID, or when the three files disagree on the author's name. A registry title that differs from the archive title is never a reason to stop.
+- **The two settled titles are written on `.swarm/BOARD.md`** at Gate 1, and again if the owner changes one later, so that a session that reaches Stage 5 without the conversation can still tell what was settled. Where there is no such record, the card does not stop over the titles and does not guess: if they differ it says so in one line and adds no question. Its other three checks, of the archive title between its two files, of the author's name and of the ORCID, apply as before.
+
+Clarified:
+- Gate 1 of a later version of a registered entry shows the two titles as they stand, the registered one and the one `.zenodo.json` now has, and proposes a change to either only for a stated reason.
+- Stage 2 says which file holds which title, and that `scripts/validate-zenodo.py` compares the archive title between its two files and nothing else.
+- Stage 6: a title the owner gave the archive's record by hand is the archive title from then on, and is written on the board with its date.
+
+No script changes. A repository whose two titles already differ needs no edit and no new Gate 1: its next submission card shows both and says in one line that they differ.
+
+This changes Stage 5 and Stage 6, so `./scripts/update-guidance.sh` stops for the owner (exit 3) before applying it.
+
 ## 0.15.0 — 2026-12-03
 
 Lessons from the first run of the whole template by an agent that had never seen it, in a second harness, with the owner's account of the same run beside the agent's; and from the first use of this release's Stage 6, as a draft, in a repository made from 0.14.1.
