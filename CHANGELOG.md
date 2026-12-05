@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.15.1 — 2026-12-03
+## 0.15.1 — 2026-12-04
 
 From the first time a registered entry was taken to a second version: its repository had a registry title and a different archive title, each as its owner wanted it, and the submission card's rule would have stopped for that.
 
