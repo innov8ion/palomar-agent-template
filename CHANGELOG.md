@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.17.0 — 2026-12-04
+
+From a question no repository could answer: for a paper with a registered formalization, which of its results are proved and which are left. The results table (`alignment.statements` in `formalization.yaml`) listed what was formalized. In the registry's entries as read on 2026-12-04, every row of every table had the status "proved", and what a formalization left out was said only in the prose of `status.scope`.
+
+New:
+- **The results table has one row for each result of the paper, formalized or not** (`docs/PROTOCOL.md`, Stage 2, step 3). It is written from the pinned source, before any proof. A row is due for each numbered theorem, proposition and corollary, each lemma the paper presents as a result, and each substantive claim made in prose. None is due for a lemma that is only a step of a proof, a definition, cited background, a conjecture, or a search's statistics.
+- **A row's status starts with one of five words:** `proved`, `partial`, `adapted`, `conditional`, `not formalized`. The step says what each means and what its note must say. A result that is not formalized has `lean: "none"` and `module: "none"`, and the reason in its note. `conditional` is for a theorem proved under a hypothesis that assumes a cited result (Hard Repository Invariant 8).
+- **`source` names the paper before the label,** as in "arXiv:2601.12345v2, Theorem 1.2", so that another paper's Theorem 1 is not read as this one's.
+- **A table says when it is whole:** `inventory: "all-results"` under `alignment`. Without that line a reader takes the table as a list of what was formalized and nothing more, which is what every earlier table is.
+- **The Statement Audit reads the table** (`.claude/agents/statement-auditor.md`, item 7): each row's status against the statement it names, and, where the table says it is whole, the source for results with no row. A `not formalized` row is never a fault by itself.
+- **Stage 4 reconciles the table before the checks:** every compared theorem is named in a row, a result that was planned and not reached becomes `partial` or `not formalized` and is never deleted, and `status.scope` says the same as the table.
+- `scripts/check-alignment.py` reads the table and `comparator.json` and reports where the table departs from this: a status outside the five words, a row that contradicts its own status, a placeholder left in a row, a compared theorem with no row, a source that names no paper, an `inventory` value no reader knows. It warns and never fails, and it is not part of CI. It is run once before the audit and again at Stage 4. It does not read the paper.
+
+Unchanged:
+- The shipped `formalization.yaml` and `scripts/validate-formalization.rb` are vendored and are not edited. The upstream schema leaves `alignment` free-form, and the validator accepts the `inventory` line and a row whose `lean` is "none".
+- A repository whose table was written before this release keeps it: finished work is not reopened. A later version of its entry may make the whole list.
+- An original proof has no paper whose results could be listed: its table lists what is proved, with no `inventory` line.
+- Gate 1, Stage 5 and Stage 6.
+
+This changes the statement auditor's instructions, so `./scripts/update-guidance.sh` stops for the owner (exit 3) before applying it. The update brings the guidance only: a repository made from an earlier version has no `scripts/check-alignment.py`, and makes Stage 4's reconciliation by hand.
+
 ## 0.16.0 — 2026-12-04
 
 New:

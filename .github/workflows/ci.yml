@@ -48,6 +48,10 @@ jobs:
         if: hashFiles('PalomarTemplate.lean') != ''
         run: ./test/check_frozen_test.sh
 
+      - name: Test the results-table check (template repo only)
+        if: hashFiles('PalomarTemplate.lean') != ''
+        run: ./test/check_alignment_test.sh
+
       - name: Check canonical template sentinel surface (template repo only)
         if: hashFiles('PalomarTemplate.lean') != ''
         run: |
