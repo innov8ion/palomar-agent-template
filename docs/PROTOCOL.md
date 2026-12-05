@@ -195,11 +195,15 @@ Commit `A` is the commit the owner submits: the last one, with everything verifi
 
 Then run `python3 scripts/check-alignment.py`. It reads the table and `comparator.json`, warns, and never fails. Put right what it reports, or tell the owner in one line why a warning stands. It does not read the paper: only the Statement Audit looks for a result with no row.
 
-**A later version: bring `author_endorsement` up to date before commit `A`.** If a note went to the paper's authors after an earlier release, `formalization.yaml` still says `not-contacted` for that paper (Stage 6, step 4), and this commit is where it changes: once `A` is registered, the field stays as it is until the next version. Run
+**A later version: bring `author_endorsement` up to date before commit `A`.** After a note to the paper's authors, `formalization.yaml` keeps the value it had at the last release (Stage 6, step 4), and this commit is where it changes: once `A` is registered, the field stays as it is until the next version. Run
 ```bash
-python3 scripts/author-contact.py status --check-yaml formalization.yaml
+python3 scripts/author-contact.py status
 ```
-It prints a warning for each source whose field lags behind the record of a note, with the value to set and its note; it prints nothing when no field lags, and nothing when this working copy has no record of a note. That record is `.palomar/outreach.json`, which Git does not track, so a fresh clone has none: there, ask the owner once whether a note was sent for an earlier version, and on what date. Skip this for a first version.
+It reads `.palomar/outreach.json`, which Git does not track, and prints no address and no reply text.
+- **It prints a record:** the date sent, the outcome, `Implied author_endorsement`, and for some outcomes `Suggested note`. If the outcome is `none-yet`, first ask the owner once whether a reply has come since. If one has, record it with `python3 scripts/author-contact.py outcome --status <…>` (Stage 6, step 4) and run `status` again. Then compare the implied value with the field for that source in `formalization.yaml`, whatever the field says now: `not-contacted`, or a value an earlier version set. Where they differ, set the field. Add the suggested note to that source's `note`, keeping what is already there, and put the version that made the change in place of `vX.Y.Z`.
+- **It prints `No author contact record found`:** a fresh clone has no record. Ask the owner once whether a note was sent for an earlier version, on what date, and whether a reply came. If none was sent, change nothing. If one was sent, set the field as the script would: `other`, with the note `Authors were notified on <date>; no reply was requested.`, while fewer than 30 days have passed with no reply; `no-response` after that; and for a reply, the value and note that `implied_endorsement` in `scripts/author-contact.py` gives for its outcome.
+
+`endorsed` is set only on the authors' explicit written confirmation, and no reply text and no address goes into a tracked file (Stage 6, step 4). Skip this for a first version. Do not rely on `status --check-yaml` here: it warns only while the field still says `not-contacted`, and it is silent both when nothing lags and when there is no record, so its silence does not show that the field is right.
 
 Run every local check before pushing commit `A`:
 ```bash
@@ -426,7 +430,7 @@ A harness with no browser tool makes no offer, and nothing is lost: the step is 
      - One email per paper and no follow-up nudges.
      - Replies stay in the owner's mailbox (never store reply text or author addresses in tracked repository files).
      - Quote an author only with written permission.
-     - `sources[].author_endorsement` stays `not-contacted` in the repository after the note is sent, until the next real release. That it lags is expected, and is not something to fix. Never cut a release only to change it. It changes in commit `A` of the next version, where Stage 4 checks for it, to the value suggested by `author-contact.py status` (and only record `endorsed` with explicit written confirmation).
+     - `sources[].author_endorsement` keeps the value it had at the release (`not-contacted`, after a first one) once the note is sent, and after a reply, until the next real release. That it lags is expected, and is not something to fix. Never cut a release only to change it. It changes in commit `A` of the next version, where Stage 4 checks for it, to the value suggested by `author-contact.py status` (and only record `endorsed` with explicit written confirmation).
 5. **Close the run** (When the Run Ends), once step 4 is settled (sent, declined, or left for later) and each part of step 3 is either done or left by the owner for later. The close lists what is still open and whose it is.
 
 ---

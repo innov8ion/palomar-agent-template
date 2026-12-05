@@ -73,7 +73,9 @@ def fetch_json(url: str) -> dict:
 
 
 def cff_top_level(text: str) -> dict:
-    """The top-level scalar fields of CITATION.cff: enough for `doi` and `version`."""
+    """The top-level scalar fields of CITATION.cff: enough for `doi`, `version` and a `title` on one
+    line. A title in a folded block, or with escaped quotes, reads as another title, which errs
+    towards TO DO."""
     out = {}
     for line in text.splitlines():
         if not line or line.startswith((" ", "\t", "#", "-")) or ":" not in line:
@@ -115,7 +117,7 @@ def cff_orcids(cff_text: str) -> list[str]:
         elif line and not line.startswith((" ", "\t", "-", "#")):
             inside = False
         elif inside:
-            match = re.match(r"^[\s-]*orcid\s*:\s*[\"']?(?:https?://orcid\.org/)?(\d{4}-\d{4}-\d{4}-\d{3}[\dX])[\"']?\s*$", line)
+            match = re.match(r"^[\s-]*orcid\s*:\s*[\"']?(?:https?://orcid\.org/)?(\d{4}-\d{4}-\d{4}-\d{3}[\dX])[\"']?\s*(?:#.*)?$", line)
             if match and match.group(1) not in found:
                 found.append(match.group(1))
     return found
@@ -129,9 +131,23 @@ def author_orcids(zdata: dict, cff_text: str) -> list[str]:
 
 
 def names_doi(text: str, doi: str) -> bool:
-    """Does the text link this DOI, and not a longer one that begins with it? `doi.org/` has to
-    stand before it; a full stop or a bracket may follow, a further digit or letter may not."""
-    return re.search(r"doi\.org/" + re.escape(doi) + r"(?![A-Za-z0-9]|[._/-][A-Za-z0-9])", text, re.IGNORECASE) is not None
+    """Does the text link this DOI, and not a longer one that begins with it? The whole address
+    has to be there, scheme included: `doi.org/…` alone is plain text on a rendered page, and a
+    relative link inside brackets. A full stop or a bracket may follow, a further digit or letter
+    may not."""
+    return re.search(r"https?://(?:dx\.)?doi\.org/" + re.escape(doi) + r"(?![A-Za-z0-9]|[._/-][A-Za-z0-9])", text, re.IGNORECASE) is not None
+
+
+def names_entry(text: str, palomar_id: str) -> bool:
+    """Does the text link the entry's address, scheme included?"""
+    return re.search(r"https?://(?:www\.)?palomar-registry\.org/entry\.html\?id=" + re.escape(palomar_id) + r"(?![0-9])", text) is not None
+
+
+def entry_as_written(zdata: dict, palomar_id: str) -> bool:
+    """Is the entry in .zenodo.json under exactly the address the record should carry?"""
+    related = zdata.get("related_identifiers")
+    return isinstance(related, list) and any(
+        isinstance(r, dict) and str(r.get("identifier", "")).strip() == entry_address(palomar_id) for r in related)
 
 
 def entry_relation_ok(zdata: dict, palomar_id: str) -> bool:
@@ -234,16 +250,18 @@ def files_missing(cff_text: str, zdata: dict, readme: str, palomar_id: str, conc
     if palomar_id:
         if palomar_id not in zenodo_entry_ids(zdata):
             missing.append(".zenodo.json: the Palomar entry under related_identifiers")
+        elif not entry_as_written(zdata, palomar_id):
+            missing.append(f".zenodo.json: the Palomar entry's identifier as {entry_address(palomar_id)}, which is written another way there")
         elif not entry_relation_ok(zdata, palomar_id):
             missing.append(".zenodo.json: the relation isDocumentedBy on the Palomar entry, which has another")
-        if palomar_id not in ids_named(readme):
+        if not names_entry(readme, palomar_id):
             missing.append(f"README.md: a link to {entry_address(palomar_id)}")
     if not names_doi(readme, concept_doi):
         missing.append(f"README.md: a link to https://doi.org/{concept_doi}")
     in_zenodo, in_cff = zenodo_orcids(zdata), cff_orcids(cff_text)
     for orcid in in_cff:
         if orcid not in in_zenodo:
-            missing.append(f".zenodo.json: the ORCID iD {orcid}, which CITATION.cff has for an author. The next release's record is built from .zenodo.json")
+            missing.append(f".zenodo.json: the ORCID iD {orcid}, which CITATION.cff has for an author (the next release's record is built from .zenodo.json)")
     for orcid in in_zenodo:
         if orcid not in in_cff:
             missing.append(f"CITATION.cff: the ORCID iD {orcid}, which .zenodo.json has for an author")
@@ -366,8 +384,10 @@ def orcid_work(works: dict, concept_doi: str) -> list[dict] | None:
         summaries = group.get("work-summary") if isinstance(group.get("work-summary"), list) else []
         every = [item for holder in [group, *summaries] for item in identifiers(holder)]
         for item in every:
+            # ORCID keeps a DOI as it was typed, which can be its whole address.
+            value = re.sub(r"^https?://(?:dx\.)?doi\.org/", "", str(item.get("external-id-value", "")).strip(), flags=re.IGNORECASE)
             if (str(item.get("external-id-type", "")).lower() == "doi"
-                    and same_doi(str(item.get("external-id-value", "")), concept_doi)
+                    and same_doi(value, concept_doi)
                     and str(item.get("external-id-relationship", "")).lower() == "self"):
                 return every
     return None
@@ -404,7 +424,8 @@ def check_orcid(orcids: list[str], concept_doi: str, offline: bool, fetch=fetch_
         )
     why = "the public record lists a work with the all-versions DOI, which stays right for later releases"
     if bare:
-        why += ". That work does not show the Palomar entry among its identifiers, which Stage 6 gives it as the second one"
+        whose = "That work does" if len(orcids) == 1 else "The work at " + " and ".join(f"https://orcid.org/{o}" for o in bare) + (" does" if len(bare) == 1 else " do")
+        why += f". {whose} not show the Palomar entry among its identifiers, which Stage 6 gives it as the second one"
     return NOTHING, why
 
 

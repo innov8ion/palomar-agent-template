@@ -37,7 +37,8 @@ CONCEPT = "10.5072/zenodo.100"
 DOI_V1 = "10.5072/zenodo.101"
 DOI_V2 = "10.5072/zenodo.102"
 ORCID = "0000-0002-1825-0097"
-PAPER_ORCID = "0000-0001-5109-3700"
+# Below the range ORCID assigns from, so it is nobody's. ORCID above is ORCID's own fictional record.
+PAPER_ORCID = "0000-0000-0000-0001"
 ENV = {
     **os.environ,
     "GIT_AUTHOR_NAME": "test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
@@ -60,7 +61,8 @@ def zenodo_file(version="1.0.0", entry=False, orcid=True, title=TITLE) -> dict:
         "access_right": "open",
         "license": "apache-2.0",
         "creators": [creator],
-        "related_identifiers": [ARXIV_ITEM] + ([ENTRY_ITEM] if entry else []),
+        # Copies: a test that changes an item must not change it for the tests after it.
+        "related_identifiers": [dict(ARXIV_ITEM)] + ([dict(ENTRY_ITEM)] if entry else []),
     }
 
 
@@ -347,12 +349,14 @@ class LaterRelease(Repo):
         self.assertIn(f"CITATION.cff: the ORCID iD {ORCID}, which .zenodo.json has", self.row("This repository"))
 
     def test_a_longer_doi_or_one_that_is_not_a_link_is_not_the_all_versions_doi(self):
-        for text in (f"https://doi.org/{CONCEPT}1", f"https://doi.org/{CONCEPT}.2", f"the DOI {CONCEPT}, unlinked"):
+        for text in (f"https://doi.org/{CONCEPT}1", f"https://doi.org/{CONCEPT}.2", f"the DOI {CONCEPT}, unlinked",
+                     f"doi.org/{CONCEPT} with no scheme", f"[DOI](doi.org/{CONCEPT})"):
             (self.root / "README.md").write_text(README_BARE + f"\n[{PID}]({ENTRY}) {text}\n", encoding="utf-8")
             self.commit("readme")
             self.assertEqual(self.run_script(), 3, text)
             self.assertIn(f"README.md: a link to https://doi.org/{CONCEPT}", self.row("This repository"), text)
-        for text in (f"(https://doi.org/{CONCEPT}).", f"https://DOI.org/{CONCEPT.upper()}, all versions"):
+        for text in (f"(https://doi.org/{CONCEPT}).", f"https://DOI.org/{CONCEPT.upper()}, all versions",
+                     f"http://dx.doi.org/{CONCEPT}", f"[![DOI](https://zenodo.org/badge/DOI/{CONCEPT}.svg)](https://doi.org/{CONCEPT})"):
             (self.root / "README.md").write_text(README_BARE + f"\n[{PID}]({ENTRY}) {text}\n", encoding="utf-8")
             self.commit("readme")
             self.assertEqual(self.run_script(), 0, text)
@@ -368,6 +372,40 @@ class LaterRelease(Repo):
         self.assertEqual(self.run_script(), 3)
         self.assertIn("NOT CHECKED", self.row("This repository"))
         self.assertIn("could not be read from Git", self.row("This repository"))
+
+    def test_an_entry_address_with_no_scheme_in_the_readme_is_not_a_link(self):
+        for text in (f"palomar-registry.org/entry.html?id={PID}", f"[{PID}](palomar-registry.org/entry.html?id={PID})"):
+            (self.root / "README.md").write_text(README_BARE + f"\n{text} and https://doi.org/{CONCEPT}\n", encoding="utf-8")
+            self.commit("readme")
+            self.assertEqual(self.run_script(), 3, text)
+            self.assertIn(f"README.md: a link to {ENTRY}", self.row("This repository"), text)
+        (self.root / "README.md").write_text(README_BARE + f"\n{ENTRY}&version=2 and https://doi.org/{CONCEPT}\n", encoding="utf-8")
+        self.commit("readme")
+        self.assertEqual(self.run_script(), 0)
+
+    def test_the_entry_in_zenodo_json_under_another_address_is_said_as_that(self):
+        data = zenodo_file("2.0.0", entry=True)
+        data["related_identifiers"][-1]["identifier"] = ENTRY.replace("https://", "http://")
+        self.files(data, cff_file("2.0.0", CONCEPT), README_LINKED)
+        self.commit("address")
+        self.assertEqual(self.run_script(), 3)
+        self.assertIn(f".zenodo.json: the Palomar entry's identifier as {ENTRY}, which is written another way", self.row("This repository"))
+        self.assertNotIn("the relation isDocumentedBy", self.row("This repository"))
+
+    def test_with_two_authors_the_line_says_whose_work_lacks_the_entry(self):
+        data = zenodo_file("2.0.0", entry=True)
+        data["creators"].append({"name": "Second, Author", "orcid": PAPER_ORCID})
+        cff = cff_file("2.0.0", CONCEPT).replace("references:", f'  - family-names: "Second"\n    orcid: "https://orcid.org/{PAPER_ORCID}"\nreferences:', 1)
+        self.files(data, cff, README_LINKED)
+        self.commit("two authors")
+        both = record("2.0.0", DOI_V2, entry=True)
+        both["metadata"]["creators"].append({"name": "Second, Author", "orcid": PAPER_ORCID})
+        self.zenodo = hits(both)
+        full, bare = works(CONCEPT), works(CONCEPT, entry=False)
+        self.fetch = lambda url: (bare if PAPER_ORCID in url else full) if "orcid.org" in url else self.zenodo
+        self.assertEqual(self.run_script(), 0)
+        self.assertIn(f"The work at https://orcid.org/{PAPER_ORCID} does not show the Palomar entry", self.row("ORCID"))
+        self.assertNotIn(f"https://orcid.org/{ORCID}", self.row("ORCID"))
 
     def test_another_work_that_lists_the_doi_is_not_this_work(self):
         for relationship in ("part-of", "version-of", ""):
@@ -478,6 +516,9 @@ class Parts(unittest.TestCase):
         self.assertTrue(after.orcid_lists(works(CONCEPT), CONCEPT))
         self.assertTrue(after.orcid_lists(works(CONCEPT, in_summary=True), CONCEPT))
         self.assertTrue(after.orcid_lists(works(CONCEPT.upper()), CONCEPT))
+        self.assertTrue(after.orcid_lists(works(f"https://doi.org/{CONCEPT}"), CONCEPT))
+        self.assertTrue(after.orcid_lists(works(f"http://dx.doi.org/{CONCEPT}"), CONCEPT))
+        self.assertFalse(after.orcid_lists(works(f"https://doi.org/{DOI_V1}"), CONCEPT))
         self.assertFalse(after.orcid_lists(works(DOI_V1), CONCEPT))
         self.assertFalse(after.orcid_lists({}, CONCEPT))
         self.assertFalse(after.orcid_lists({"group": "x"}, CONCEPT))
@@ -489,6 +530,7 @@ class Parts(unittest.TestCase):
         self.assertEqual(after.cff_orcids(cff_file(orcid=False)), [])
         flush = f"authors:\n- family-names: A\n  orcid: https://orcid.org/{ORCID}\ntitle: x\n"
         self.assertEqual(after.cff_orcids(flush), [ORCID])
+        self.assertEqual(after.cff_orcids(f'authors:\n  - orcid: "https://orcid.org/{ORCID}"  # the owner\n'), [ORCID])
         self.assertEqual(after.author_orcids(zenodo_file(orcid=False), cff_file()), [ORCID])
         self.assertEqual(after.author_orcids(zenodo_file(), cff_file()), [ORCID])
         self.assertEqual(after.author_orcids(zenodo_file(), cff_file(orcid=False)), [ORCID])
