@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.18.0 — 2026-12-04
+
+From one owner's evening with the step that saves the Palomar status link, and from the submission form as it now is.
+
+The step was `umask 077 && mkdir -p .palomar && cat > .palomar/token`. It went wrong three ways in one run. The command prints nothing while it waits, so the owner took it for stuck. Its path is relative, and the owner's terminal was in the folder above the repository, so the file was made there and the monitor found no link without saying why. And before either, the link had been pasted into the conversation, because nothing visibly asked for it anywhere else.
+
+New:
+- **`python3 scripts/palomar-monitor.py --save-link` saves the link.** It asks for it in words, without showing it as it is pasted. It asks Palomar once whether the link is good, with the same read-only request the monitor makes. Then one line says how it went: `Saved correctly:` with the repository, the commit and the status that Palomar reports for the link; `NOT saved:` with the reason, in which case nothing is kept and a link saved earlier is as it was; or `Saved, but not checked:` when Palomar could not be reached. It finds the repository from the script's own place, so it works from any folder. It writes `.palomar/token` readable by the owner only, refuses where Git would not ignore that file, and never prints the link.
+- **How the link is kept.** The file is made anew and is the owner's alone from its first byte, in a folder that is the owner's alone; an earlier file that others could read never holds it, and an earlier link stays whole until the new one is in place. Nothing is written through a symbolic link. In a Git repository the link is written only where Git says it ignores the file. What is kept is plain ASCII: a paste cut short by the terminal, or one with control characters in it, is refused before Palomar is asked.
+- **A request that carries the link follows no redirect.** This holds for every request the monitor makes with it, not only for `--save-link`. The standard library would send the same `Authorization` header on to wherever a redirect points; the monitor now reports the redirect as an HTTP error.
+- **An answer from Palomar that breaks off is reported in one line.** Every request the monitor makes now ends with `error:` and exit 1 when the connection drops in the middle of an answer or the answer is not HTTP, where it used to end in a traceback. The monitor does not try again by itself; run it again.
+- **The submission card gives that one command with the repository's full path filled in,** and says what the owner will see (`docs/PROTOCOL.md`, Stage 5, Reminders). Every command handed to the owner uses full paths, on the card and in every other stage.
+- **When the monitor finds no link it says why,** from names and sizes only: an empty `.palomar/token`, or one in the folder above the repository. It then gives the command that saves the link, with its full path. The protocol tells an agent with an earlier script how to find out the same with `ls -l`.
+- **A new version of a registered entry: the form finds the entry itself.** As seen on 2026-12-04, it shows a panel headed "Registration target" that names the entry and says the submission will create a new version with the same identifier. The card's row is now for that panel: the ID it should name, and that the owner stops if it is missing or names another entry. The earlier text had the owner enter the ID by hand.
+
+Unchanged:
+- How the link is treated. It is in no command and no shell history, the agent never asks for it, repeats it or opens the file, and the script makes no request that registers or withdraws.
+- The line for a link pasted into the conversation.
+- The workflows of a repository made from the template.
+
+This changes Stage 5, so `./scripts/update-guidance.sh` stops for the owner (exit 3) before applying it. The update brings the guidance only. A repository made from an earlier version has no `--save-link`: the card there gives one shell line in its place, which Stage 5 spells out. It asks in the same words, checks the form of what was pasted, and does not ask Palomar.
+
 ## 0.17.0 — 2026-12-04
 
 From a question no repository could answer: for a paper with a registered formalization, which of its results are proved and which are left. The results table (`alignment.statements` in `formalization.yaml`) listed what was formalized. In the registry's entries as read on 2026-12-04, every row of every table had the status "proved", and what a formalization left out was said only in the prose of `status.scope`.

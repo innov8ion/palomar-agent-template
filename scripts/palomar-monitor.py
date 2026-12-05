@@ -9,6 +9,10 @@ Uses strictly read-only GET requests against documented Palomar routes:
 
 Never mutates submission state. Registration is always done by a person on the
 Palomar status page.
+
+`--save-link` is how the owner hands over the status link: it asks for the link without
+showing it, asks Palomar once whether the link is good (the same GET /api/submission), and
+keeps it in .palomar/token, which Git ignores. The link is never printed.
 """
 from __future__ import annotations
 
@@ -16,6 +20,7 @@ import argparse
 import datetime
 import getpass
 import hashlib
+import http.client
 import json
 import os
 import pathlib
@@ -26,6 +31,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 SUBMIT_BASE = "https://submit.palomar-registry.org"
@@ -43,6 +49,12 @@ SETTLED_STATUSES = {
 SLOW_POLL_STATUSES = {"awaiting-review", "review-ready"}
 PALOMAR_ID_RE = re.compile(r"^PALOMAR-\d{4}-\d{2}-\d{2}-\d{6}$")
 STATUS_LINK_RE = re.compile(r"https://submit\.palomar-registry\.org/s#[^\s\"'}\]]+")
+# What --save-link keeps: one line, the status page's address or the part of it after "#", and
+# that part in plain ASCII with no "#" of its own. So nothing that is kept can break a request
+# header or hide from the redaction. This only keeps other text out of the file; whether the link
+# is good is Palomar's answer, asked straight after.
+LINK_FORM_RE = re.compile(r"(?:https://submit\.palomar-registry\.org/s#)?[A-Za-z0-9._~+/=-]{16,}", re.ASCII)
+SAVE_PROMPT = "Paste the Palomar status link (nothing shows as you paste), then press Enter: "
 
 REGISTRATION_UNDER_WAY_MSG = (
     "Registration is under way. The record appears once Palomar merges the change; "
@@ -91,6 +103,196 @@ def resolve_token(root: pathlib.Path, cli_token: str) -> tuple[str, list[str]]:
     return token, secrets
 
 
+def shown(value, secrets: list[str], limit: int = 120) -> str:
+    """A value from Palomar's answer, fit to print: no link, no control characters, not long."""
+    cleaned = "".join(ch if ch.isprintable() else "?" for ch in redact(str(value), secrets))
+    return cleaned[:limit]
+
+
+def git_ignores(root: pathlib.Path, relative: str) -> bool | None:
+    """Whether Git ignores `relative` in the repository at `root`; None where Git gave no answer."""
+    try:
+        result = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", relative], capture_output=True)
+    except OSError:
+        return None
+    return {0: True, 1: False}.get(result.returncode)
+
+
+def write_link(token_file: pathlib.Path, text: str) -> None:
+    """Keep `text` in `token_file`, readable by the owner alone from the first byte.
+
+    It is written to a new file of its own and then moved into place, so an earlier file with wider
+    permissions never holds it, and an earlier link is whole until the new one is. Nothing is
+    written through a symbolic link, whether the file's or its folder's.
+    """
+    folder = token_file.parent
+    if folder.is_symlink() or token_file.is_symlink():
+        raise OSError("a symbolic link is in the way of .palomar/token; remove it and run this again")
+    folder.mkdir(mode=0o700, exist_ok=True)
+    os.chmod(folder, 0o700)
+    # The name is new each time, so a file left behind by a run that was killed is never in the way.
+    fresh = folder / f".token.{os.getpid()}.{os.urandom(4).hex()}.new"
+    descriptor = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            os.fchmod(handle.fileno(), 0o600)
+            handle.write(text)
+        os.replace(fresh, token_file)
+    except BaseException:
+        try:
+            os.unlink(fresh)
+        except OSError:
+            pass
+        raise
+
+
+def read_link() -> str:
+    """The pasted line. Hidden at a terminal; from a pipe it is read as it comes."""
+    if sys.stdin.isatty():
+        return getpass.getpass(SAVE_PROMPT)
+    return sys.stdin.readline()
+
+
+def existing_palomar_id(submission: dict) -> str:
+    """The registered entry this submission would add a version to, if Palomar's answer names one."""
+    stack = [(submission, 0)]
+    while stack:
+        node, depth = stack.pop()
+        if not isinstance(node, dict) or depth > 3:
+            continue
+        for key, value in node.items():
+            low = str(key).lower()
+            if isinstance(value, str) and ("palomar" in low or "existing" in low) and PALOMAR_ID_RE.match(value.strip()):
+                return value.strip()
+            stack.append((value, depth + 1))
+    return ""
+
+
+def cmd_save_link(root: pathlib.Path, read=read_link, fetch=None) -> int:
+    """Ask for the status link, ask Palomar whether it is good, and keep it in .palomar/token.
+
+    The first line printed says whether it was saved. Nothing printed contains the link. A link
+    that Palomar refuses is not kept, and a link saved earlier is then left as it was.
+    """
+    fetch = fetch or fetch_json
+    token_file = root / ".palomar" / "token"
+    nothing_kept = "Nothing was kept or changed."
+    if token_file.parent.is_symlink() or token_file.is_symlink():
+        print(
+            "NOT saved: a symbolic link is in the way of .palomar/token in this repository, and the link is "
+            f"not written through one. Remove it, then run this again. {nothing_kept}"
+        )
+        return 1
+    # Asked only where this is a Git repository, and there the answer has to be yes: where Git
+    # cannot say (it is missing, or refuses the folder), the link is not written either.
+    if (root / ".git").exists():
+        ignored = git_ignores(root, ".palomar/token")
+        if ignored is False:
+            print(
+                "NOT saved: Git does not ignore .palomar/token in this repository, so the link could be "
+                f"committed. Add the line /.palomar/ to .gitignore, then run this again. {nothing_kept}"
+            )
+            return 1
+        if ignored is None:
+            print(
+                "NOT saved: Git could not say whether it ignores .palomar/token in this repository, so the "
+                f"link could be committed. Run `git status` here to see what Git reports. {nothing_kept}"
+            )
+            return 1
+    try:
+        raw = read().strip()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        raw = ""
+    if not raw:
+        print(f"NOT saved: nothing was pasted. {nothing_kept}")
+        return 1
+    if not LINK_FORM_RE.fullmatch(raw):
+        print(
+            "NOT saved: what was pasted is not a Palomar status link. It is the address of the status "
+            f"page, which begins {SUBMIT_BASE}/s# . {nothing_kept} Copy it from the page and run this again."
+        )
+        return 1
+    token = raw.split("#", 1)[-1]
+    # Also as an address would carry it, in case an error message quotes it that way.
+    secrets = [raw, token, urllib.parse.quote(token, safe="")]
+
+    submission: dict | None = None
+    unchecked = ""
+    try:
+        answer = fetch(f"{SUBMIT_BASE}/api/submission", token)
+        submission = answer if isinstance(answer, dict) else {}
+    except urllib.error.HTTPError as exc:
+        exc.close()
+        if exc.code in (400, 401, 403, 404):
+            print(
+                f"NOT saved: Palomar does not accept this link (HTTP {exc.code}). {nothing_kept} "
+                "Copy the link from the status page of this submission and run this again."
+            )
+            return 1
+        unchecked = f"HTTP {exc.code}"
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError) as exc:
+        # ValueError covers an answer that is not JSON and a request that could not be formed.
+        unchecked = shown(exc, secrets)
+
+    try:
+        replaced = token_file.is_file() and token_file.stat().st_size > 0
+        write_link(token_file, raw + "\n")
+    except OSError as exc:
+        print(f"NOT saved: .palomar/token could not be written ({shown(exc, secrets)}).")
+        return 1
+
+    earlier = " It replaces the link saved here earlier." if replaced else ""
+    if submission is None:
+        print(
+            f"Saved, but not checked: Palomar could not be asked ({unchecked}). The link has the right "
+            f"form and is in .palomar/token.{earlier} The monitor will say if Palomar refuses it."
+        )
+        return 0
+    print(f"Saved correctly: Palomar accepts the link, and it is in .palomar/token.{earlier}")
+    source = submission.get("source") if isinstance(submission.get("source"), dict) else {}
+    repository = submission.get("repository") or source.get("repository") or "not given"
+    print(f"  Repository: {shown(repository, secrets)}")
+    print(f"  Commit:     {shown(extract_submission_commit(submission) or 'not given', secrets)}")
+    print(f"  Status:     {shown(submission.get('status') or 'not given', secrets)}")
+    existing = existing_palomar_id(submission)
+    if existing:
+        print(f"  Palomar ID: {shown(existing, secrets)}")
+    print("If that is not the submission you meant, run this again with the right link.")
+    return 0
+
+
+def missing_link_lines(root: pathlib.Path) -> list[str]:
+    """Why no link was found, from names and sizes only: no file is opened."""
+    lines: list[str] = []
+    here = root / ".palomar" / "token"
+    above = root.parent / ".palomar" / "token"
+    try:
+        if here.is_file() and here.stat().st_size == 0:
+            lines.append("  .palomar/token is here and is empty: the paste did not reach it.")
+        elif here.is_file():
+            lines.append(f"  .palomar/token is here ({here.stat().st_size} bytes) and no link could be read from it.")
+        if above.is_file():
+            lines.append(
+                f"  A .palomar/token is in the folder above this repository ({above.parent}, "
+                f"{above.stat().st_size} bytes): the link was saved from that folder. It was not read, and can be deleted."
+            )
+    except OSError:
+        pass
+    script = shlex.quote(str(pathlib.Path(__file__).resolve()))
+    lines.append(f"  To save the link, from any folder: python3 {script} --save-link")
+    return lines
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A request that carries the token follows no redirect: urllib would send the same
+    Authorization header on to wherever the answer points, another host included. The 30x answer
+    is then reported as the HTTP error it is."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def fetch_json(url: str, token: str = "") -> dict:
     headers = {
         "Accept": "application/json",
@@ -99,7 +301,8 @@ def fetch_json(url: str, token: str = "") -> dict:
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    opener = urllib.request.build_opener(NoRedirect) if token else urllib.request.build_opener()
+    with opener.open(req, timeout=30) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -169,7 +372,7 @@ def cmd_wait(args: argparse.Namespace, token: str, secrets: list[str]) -> int:
         except urllib.error.HTTPError as exc:
             print(format_http_error(exc, secrets), file=sys.stderr)
             return 1
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
             print(redact(f"error: {exc}", secrets), file=sys.stderr)
             return 1
 
@@ -224,7 +427,7 @@ def cmd_ready(root: pathlib.Path, args: argparse.Namespace, token: str, secrets:
     except urllib.error.HTTPError as exc:
         print(format_http_error(exc, secrets), file=sys.stderr)
         return 1
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
         print(redact(f"error: {exc}", secrets), file=sys.stderr)
         return 1
 
@@ -256,7 +459,7 @@ def cmd_ready(root: pathlib.Path, args: argparse.Namespace, token: str, secrets:
         else:
             print(format_http_error(exc, secrets), file=sys.stderr)
         hard_fail = True
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
         print(redact(f"error: {exc}", secrets), file=sys.stderr)
         return 1
 
@@ -438,7 +641,7 @@ def cmd_registered(root: pathlib.Path, args: argparse.Namespace) -> int:
             return 3
         print(format_http_error(exc, []), file=sys.stderr)
         return 1
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
@@ -456,7 +659,7 @@ def cmd_registered(root: pathlib.Path, args: argparse.Namespace) -> int:
             return 3
         print(format_http_error(exc, []), file=sys.stderr)
         return 1
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
@@ -504,9 +707,24 @@ def main() -> int:
     parser.add_argument("--repo", default="", help="GitHub owner/repo for --ready CI check (default: origin remote)")
     parser.add_argument("--registered", default="", help="Verify public Palomar ID (no token required)")
     parser.add_argument("--version", type=int, default=1, help="Version number for --registered (default: 1)")
+    parser.add_argument(
+        "--save-link",
+        action="store_true",
+        help="For the owner, in their own terminal (an agent never runs this): ask for the status link "
+        "without showing it, check it with Palomar, and keep it in .palomar/token",
+    )
     args = parser.parse_args()
 
     root = pathlib.Path(__file__).resolve().parents[1]
+    if args.save_link:
+        if args.token:
+            print(
+                "error: --save-link takes no --token. It asks for the link itself, so that the link stays "
+                "out of the shell's history. Nothing was kept or changed.",
+                file=sys.stderr,
+            )
+            return 2
+        return cmd_save_link(root)
     if args.registered:
         return cmd_registered(root, args)
 
@@ -516,6 +734,8 @@ def main() -> int:
             "error: set $PALOMAR_TOKEN, save access_token in .palomar/token, or run interactively.",
             file=sys.stderr,
         )
+        for line in missing_link_lines(root):
+            print(line, file=sys.stderr)
         return 2
 
     if args.wait:
@@ -530,7 +750,7 @@ def main() -> int:
     except urllib.error.HTTPError as exc:
         print(format_http_error(exc, secrets), file=sys.stderr)
         return 1
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
         print(redact(f"error: {exc}", secrets), file=sys.stderr)
         return 1
 
@@ -546,7 +766,7 @@ def main() -> int:
             else:
                 print(format_http_error(exc, secrets), file=sys.stderr)
                 return 1
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
             print(redact(f"error: {exc}", secrets), file=sys.stderr)
             return 1
     return 0
