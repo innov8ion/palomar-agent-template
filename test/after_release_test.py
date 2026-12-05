@@ -37,6 +37,7 @@ CONCEPT = "10.5072/zenodo.100"
 DOI_V1 = "10.5072/zenodo.101"
 DOI_V2 = "10.5072/zenodo.102"
 ORCID = "0000-0002-1825-0097"
+PAPER_ORCID = "0000-0001-5109-3700"
 ENV = {
     **os.environ,
     "GIT_AUTHOR_NAME": "test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
@@ -63,7 +64,7 @@ def zenodo_file(version="1.0.0", entry=False, orcid=True, title=TITLE) -> dict:
     }
 
 
-def cff_file(version="1.0.0", doi="", title=TITLE) -> str:
+def cff_file(version="1.0.0", doi="", title=TITLE, orcid=True) -> str:
     lines = [
         "cff-version: 1.2.0",
         'message: "If you use this formalization, please cite it."',
@@ -74,6 +75,10 @@ def cff_file(version="1.0.0", doi="", title=TITLE) -> str:
     if doi:
         lines.append(f"doi: {doi}")
     lines += ["authors:", '  - family-names: "Author"', '    given-names: "Some"']
+    if orcid:
+        lines.append(f'    orcid: "https://orcid.org/{ORCID}"')
+    # The paper's own author, with an ORCID iD that is not the formalization author's.
+    lines += ["references:", "  - type: article", "    authors:", '      - family-names: "Writer"', f'        orcid: "https://orcid.org/{PAPER_ORCID}"']
     return "\n".join(lines) + "\n"
 
 
@@ -96,11 +101,14 @@ def hits(*records) -> dict:
     return {"hits": {"hits": list(records)}}
 
 
-def works(*dois, in_summary=False) -> dict:
-    """An ORCID works answer, in the shape of the public API's v3.0."""
+def works(*dois, in_summary=False, relationship="self", entry=True) -> dict:
+    """An ORCID works answer, in the shape of the public API's v3.0. Each work has the DOI and,
+    unless `entry` is false, the Palomar entry's address as a second identifier."""
     groups = []
     for doi in dois:
-        ids = {"external-id": [{"external-id-type": "doi", "external-id-value": doi, "external-id-relationship": "self"}]}
+        ids = {"external-id": [{"external-id-type": "doi", "external-id-value": doi, "external-id-relationship": relationship}]}
+        if entry:
+            ids["external-id"].append({"external-id-type": "uri", "external-id-value": ENTRY, "external-id-relationship": "self"})
         groups.append({"external-ids": {"external-id": []}, "work-summary": [{"external-ids": ids}]} if in_summary
                       else {"external-ids": ids, "work-summary": []})
     return {"group": groups}
@@ -113,6 +121,7 @@ class Repo(unittest.TestCase):
         self.root = pathlib.Path(tempfile.mkdtemp(prefix="after-release-test."))
         self.addCleanup(shutil.rmtree, self.root, True)
         self.asked = []
+        self.pushes = False
         self.zenodo = hits()
         self.orcid = works()
 
@@ -129,6 +138,17 @@ class Repo(unittest.TestCase):
             self.git("init", "-q", "-b", "main")
         self.git("add", "-A")
         self.git("commit", "-q", "-m", message)
+        if self.pushes:
+            self.git("push", "-q")
+
+    def upstream(self):
+        """Give the branch an upstream, pushed, and keep it pushed at each later commit."""
+        remote = pathlib.Path(tempfile.mkdtemp(prefix="after-release-remote."))
+        self.addCleanup(shutil.rmtree, remote, True)
+        subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+        self.git("remote", "add", "origin", str(remote))
+        self.git("push", "-q", "-u", "origin", "main")
+        self.pushes = True
 
     def fetch(self, url):
         self.asked.append(url)
@@ -237,6 +257,7 @@ class LaterRelease(Repo):
         super().setUp()
         self.files(zenodo_file("2.0.0", entry=True), cff_file("2.0.0", CONCEPT), README_LINKED)
         self.commit()
+        self.upstream()
         self.zenodo = hits(record("2.0.0", DOI_V2, entry=True), record("1.0.0", DOI_V1, entry=True))
         self.orcid = works(CONCEPT)
 
@@ -256,7 +277,15 @@ class LaterRelease(Repo):
         self.zenodo = hits(record("2.0.0", DOI_V2, entry=True, title="A title set by hand"))
         self.assertEqual(self.run_script(), 3)
         self.assertIn("NOTHING TO DO", self.row("Zenodo record"))
-        self.assertIn("the record's title is not the one in .zenodo.json", self.row("This repository"))
+        self.assertIn("the record's title is not the one in .zenodo.json or CITATION.cff.", self.row("This repository"))
+
+    def test_a_changed_title_is_said_together_with_what_is_missing(self):
+        self.zenodo = hits(record("2.0.0", DOI_V2, entry=True, title="A title set by hand"))
+        (self.root / "README.md").write_text(README_BARE, encoding="utf-8")
+        self.assertEqual(self.run_script(), 3)
+        row = self.row("This repository")
+        self.assertIn("missing: README.md: a link to", row)
+        self.assertIn("Also, the record's title is not the one in .zenodo.json or CITATION.cff.", row)
 
     def test_a_readme_that_names_only_the_doi_of_a_version_is_not_done(self):
         (self.root / "README.md").write_text(README_BARE + f"\n[{PID}]({ENTRY}) and https://doi.org/{DOI_V1}\n", encoding="utf-8")
@@ -270,11 +299,7 @@ class LaterRelease(Repo):
         self.assertIn("written and not committed", self.row("This repository"))
 
     def test_links_committed_and_not_pushed_then_pushed(self):
-        remote = pathlib.Path(tempfile.mkdtemp(prefix="after-release-remote."))
-        self.addCleanup(shutil.rmtree, remote, True)
-        subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
-        self.git("remote", "add", "origin", str(remote))
-        self.git("push", "-q", "-u", "origin", "main")
+        self.pushes = False
         (self.root / "README.md").write_text(README_LINKED + "\nOne more line.\n", encoding="utf-8")
         self.commit("readme")
         self.assertEqual(self.run_script(), 3)
@@ -295,12 +320,96 @@ class LaterRelease(Repo):
         self.assertIn("a relation other than Is documented by", self.row("Zenodo record"))
 
     def test_no_orcid_on_file_asks_orcid_nothing(self):
-        self.files(zenodo_file("2.0.0", entry=True, orcid=False), cff_file("2.0.0", CONCEPT), README_LINKED)
+        self.files(zenodo_file("2.0.0", entry=True, orcid=False), cff_file("2.0.0", CONCEPT, orcid=False), README_LINKED)
         self.commit("no orcid")
         self.zenodo = hits(record("2.0.0", DOI_V2, entry=True, orcid=False))
         self.assertEqual(self.run_script(), 0)
         self.assertIn("no ORCID iD is on file", self.row("ORCID"))
         self.assertFalse([u for u in self.asked if "orcid.org" in u])
+
+    def test_an_orcid_that_only_citation_cff_has_is_not_an_author_with_none(self):
+        self.files(zenodo_file("2.0.0", entry=True, orcid=False), cff_file("2.0.0", CONCEPT), README_LINKED)
+        self.commit("orcid in one file")
+        self.zenodo = hits(record("2.0.0", DOI_V2, entry=True, orcid=False))
+        self.orcid = works()
+        self.assertEqual(self.run_script(), 3)
+        self.assertIn(f"add the author's ORCID iD {ORCID}", self.row("Zenodo record"))
+        self.assertIn(f".zenodo.json: the ORCID iD {ORCID}, which CITATION.cff has", self.row("This repository"))
+        self.assertIn("TO DO", self.row("ORCID"))
+        self.assertTrue([u for u in self.asked if f"/{ORCID}/works" in u])
+        self.assertNotIn(PAPER_ORCID, self.out)
+        self.assertFalse([u for u in self.asked if PAPER_ORCID in u])
+
+    def test_an_orcid_that_only_zenodo_json_has_is_said(self):
+        self.files(zenodo_file("2.0.0", entry=True), cff_file("2.0.0", CONCEPT, orcid=False), README_LINKED)
+        self.commit("orcid in the other file")
+        self.assertEqual(self.run_script(), 3)
+        self.assertIn(f"CITATION.cff: the ORCID iD {ORCID}, which .zenodo.json has", self.row("This repository"))
+
+    def test_a_longer_doi_or_one_that_is_not_a_link_is_not_the_all_versions_doi(self):
+        for text in (f"https://doi.org/{CONCEPT}1", f"https://doi.org/{CONCEPT}.2", f"the DOI {CONCEPT}, unlinked"):
+            (self.root / "README.md").write_text(README_BARE + f"\n[{PID}]({ENTRY}) {text}\n", encoding="utf-8")
+            self.commit("readme")
+            self.assertEqual(self.run_script(), 3, text)
+            self.assertIn(f"README.md: a link to https://doi.org/{CONCEPT}", self.row("This repository"), text)
+        for text in (f"(https://doi.org/{CONCEPT}).", f"https://DOI.org/{CONCEPT.upper()}, all versions"):
+            (self.root / "README.md").write_text(README_BARE + f"\n[{PID}]({ENTRY}) {text}\n", encoding="utf-8")
+            self.commit("readme")
+            self.assertEqual(self.run_script(), 0, text)
+
+    def test_a_branch_with_no_upstream_is_not_checked_and_never_done(self):
+        self.git("branch", "--unset-upstream")
+        self.assertEqual(self.run_script(), 3)
+        self.assertIn("NOT CHECKED", self.row("This repository"))
+        self.assertIn("no upstream", self.row("This repository"))
+
+    def test_files_outside_git_are_not_checked_and_never_done(self):
+        shutil.rmtree(self.root / ".git")
+        self.assertEqual(self.run_script(), 3)
+        self.assertIn("NOT CHECKED", self.row("This repository"))
+        self.assertIn("could not be read from Git", self.row("This repository"))
+
+    def test_another_work_that_lists_the_doi_is_not_this_work(self):
+        for relationship in ("part-of", "version-of", ""):
+            self.orcid = works(CONCEPT, relationship=relationship)
+            self.assertEqual(self.run_script(), 3, relationship)
+            self.assertIn("TO DO", self.row("ORCID"), relationship)
+
+    def test_a_work_without_the_palomar_entry_is_done_and_the_line_says_so(self):
+        self.orcid = works(CONCEPT, entry=False)
+        self.assertEqual(self.run_script(), 0)
+        self.assertIn("NOTHING TO DO", self.row("ORCID"))
+        self.assertIn("does not show the Palomar entry", self.row("ORCID"))
+        self.orcid = works(CONCEPT)
+        self.run_script()
+        self.assertNotIn("does not show the Palomar entry", self.row("ORCID"))
+
+    def test_the_entry_in_zenodo_json_with_another_relation_is_not_done(self):
+        data = zenodo_file("2.0.0", entry=True)
+        data["related_identifiers"][-1]["relation"] = "isSupplementTo"
+        self.files(data, cff_file("2.0.0", CONCEPT), README_LINKED)
+        self.commit("relation")
+        self.assertEqual(self.run_script(), 3)
+        self.assertIn(".zenodo.json: the relation isDocumentedBy", self.row("This repository"))
+        self.run_script("--write")
+        self.assertIn("Wrote nothing", self.out)
+
+    def test_a_title_that_only_citation_cff_has_wrong_is_named(self):
+        self.files(zenodo_file("2.0.0", entry=True), cff_file("2.0.0", CONCEPT, title="An older title"), README_LINKED)
+        self.commit("title")
+        self.assertEqual(self.run_script(), 3)
+        self.assertIn("the record's title is not the one in CITATION.cff.", self.row("This repository"))
+
+    def test_a_version_named_beside_the_entry_in_the_readme_is_noted(self):
+        for label in (f"[{PID} v1]({ENTRY})", f"{ENTRY} ({PID}, version 1)"):
+            (self.root / "README.md").write_text(README_LINKED + f"\n{label}\n", encoding="utf-8")
+            self.commit("label")
+            self.assertEqual(self.run_script(), 0, label)
+            self.assertIn("Note: README.md names version 1 of the entry.", self.out, label)
+        (self.root / "README.md").write_text(README_LINKED, encoding="utf-8")
+        self.commit("no label")
+        self.run_script()
+        self.assertNotIn("Note:", self.out)
 
     def test_orcid_without_the_work_is_to_do_and_says_what_it_cannot_see(self):
         self.orcid = works(DOI_V1)
@@ -375,6 +484,15 @@ class Parts(unittest.TestCase):
         uri = {"group": [{"external-ids": {"external-id": [{"external-id-type": "uri", "external-id-value": CONCEPT}]}}]}
         self.assertFalse(after.orcid_lists(uri, CONCEPT))
 
+    def test_the_authors_orcids_are_read_from_both_files_and_not_from_a_reference(self):
+        self.assertEqual(after.cff_orcids(cff_file()), [ORCID])
+        self.assertEqual(after.cff_orcids(cff_file(orcid=False)), [])
+        flush = f"authors:\n- family-names: A\n  orcid: https://orcid.org/{ORCID}\ntitle: x\n"
+        self.assertEqual(after.cff_orcids(flush), [ORCID])
+        self.assertEqual(after.author_orcids(zenodo_file(orcid=False), cff_file()), [ORCID])
+        self.assertEqual(after.author_orcids(zenodo_file(), cff_file()), [ORCID])
+        self.assertEqual(after.author_orcids(zenodo_file(), cff_file(orcid=False)), [ORCID])
+
     def test_the_doi_line_replaces_an_earlier_one_or_goes_before_the_authors(self):
         self.assertIn(f"doi: {CONCEPT}\nauthors:", after.with_doi_line(cff_file(), CONCEPT))
         replaced = after.with_doi_line(cff_file(doi=DOI_V1), CONCEPT)
@@ -398,7 +516,7 @@ class ReleaseScript(unittest.TestCase):
         for name in ("release.sh", "after-release.py", "validate-zenodo.py", "author-contact.py"):
             shutil.copy(ROOT / "scripts" / name, self.root / "scripts" / name)
         (self.root / ".zenodo.json").write_text(json.dumps(zenodo_file(orcid=False), indent=2) + "\n", encoding="utf-8")
-        (self.root / "CITATION.cff").write_text(cff_file(), encoding="utf-8")
+        (self.root / "CITATION.cff").write_text(cff_file(orcid=False), encoding="utf-8")
         (self.root / "README.md").write_text(README_BARE, encoding="utf-8")
         (self.root / "formalization.yaml").write_text("schema: made-up\n", encoding="utf-8")
         run = lambda *a: subprocess.run(["git", "-C", str(self.root), *a], check=True, capture_output=True, text=True, env=ENV).stdout

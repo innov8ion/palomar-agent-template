@@ -19,8 +19,8 @@ Usage:
   --record-file  Zenodo's answer as release.sh saved it, in place of asking Zenodo again
   --offline      ask no outside service; what cannot be read is reported as not checked
 
-It reads, at most: Zenodo's public search (by the archive title), and the public ORCID record of
-each author whose ORCID iD is in .zenodo.json. It sends no token and signs in nowhere. It edits no
+It reads, at most: Zenodo's public search (by the all-versions DOI or the archive title), and the
+public ORCID record of each author whose ORCID iD is in .zenodo.json or CITATION.cff. It sends no token and signs in nowhere. It edits no
 record: the Zenodo record and the ORCID record are the owner's to change.
 
 Exit codes:
@@ -105,6 +105,44 @@ def zenodo_orcids(zdata: dict) -> list[str]:
     return [c["orcid"] for c in creators if isinstance(c, dict) and isinstance(c.get("orcid"), str) and ORCID_RE.match(c["orcid"])]
 
 
+def cff_orcids(cff_text: str) -> list[str]:
+    """The ORCID iDs of the authors in CITATION.cff: those under the top-level `authors:`, and not
+    the ones a reference gives for the paper's own authors."""
+    found, inside = [], False
+    for line in cff_text.splitlines():
+        if re.match(r"^authors\s*:", line):
+            inside = True
+        elif line and not line.startswith((" ", "\t", "-", "#")):
+            inside = False
+        elif inside:
+            match = re.match(r"^[\s-]*orcid\s*:\s*[\"']?(?:https?://orcid\.org/)?(\d{4}-\d{4}-\d{4}-\d{3}[\dX])[\"']?\s*$", line)
+            if match and match.group(1) not in found:
+                found.append(match.group(1))
+    return found
+
+
+def author_orcids(zdata: dict, cff_text: str) -> list[str]:
+    """Every ORCID iD either file gives for an author. An iD that is only in CITATION.cff is not in
+    the record Zenodo built, so reading .zenodo.json alone would call the author one with none."""
+    both = zenodo_orcids(zdata)
+    return both + [o for o in cff_orcids(cff_text) if o not in both]
+
+
+def names_doi(text: str, doi: str) -> bool:
+    """Does the text link this DOI, and not a longer one that begins with it? `doi.org/` has to
+    stand before it; a full stop or a bracket may follow, a further digit or letter may not."""
+    return re.search(r"doi\.org/" + re.escape(doi) + r"(?![A-Za-z0-9]|[._/-][A-Za-z0-9])", text, re.IGNORECASE) is not None
+
+
+def entry_relation_ok(zdata: dict, palomar_id: str) -> bool:
+    """Is the Palomar entry in .zenodo.json there with the relation the record should carry?"""
+    related = zdata.get("related_identifiers")
+    address = entry_address(palomar_id)
+    return isinstance(related, list) and any(
+        isinstance(r, dict) and str(r.get("identifier", "")).strip() == address and str(r.get("relation", "")).lower() == "isdocumentedby"
+        for r in related)
+
+
 def palomar_id_here(zdata: dict, readme: str) -> tuple[str, str]:
     """The entry the files name, and a note when they do not name exactly one."""
     named = zenodo_entry_ids(zdata) or ids_named(readme)
@@ -182,7 +220,7 @@ def check_record(record: dict, palomar_id: str, orcids: list[str]) -> tuple[str,
             missing.append(f"add the author's ORCID iD {orcid}")
     if missing:
         return TO_DO, "; ".join(missing) + ". An edit of the record, not a new version"
-    return NOTHING, "it names the Palomar entry" + (" and the ORCID iD of each author" if orcids else "")
+    return NOTHING, "it names the Palomar entry" + (" and the ORCID iD of each author" if orcids else "; no ORCID iD is on file for an author")
 
 
 # --- This repository's files -------------------------------------------------------------------
@@ -196,10 +234,19 @@ def files_missing(cff_text: str, zdata: dict, readme: str, palomar_id: str, conc
     if palomar_id:
         if palomar_id not in zenodo_entry_ids(zdata):
             missing.append(".zenodo.json: the Palomar entry under related_identifiers")
+        elif not entry_relation_ok(zdata, palomar_id):
+            missing.append(".zenodo.json: the relation isDocumentedBy on the Palomar entry, which has another")
         if palomar_id not in ids_named(readme):
             missing.append(f"README.md: a link to {entry_address(palomar_id)}")
-    if concept_doi.lower() not in readme.lower():
+    if not names_doi(readme, concept_doi):
         missing.append(f"README.md: a link to https://doi.org/{concept_doi}")
+    in_zenodo, in_cff = zenodo_orcids(zdata), cff_orcids(cff_text)
+    for orcid in in_cff:
+        if orcid not in in_zenodo:
+            missing.append(f".zenodo.json: the ORCID iD {orcid}, which CITATION.cff has for an author. The next release's record is built from .zenodo.json")
+    for orcid in in_zenodo:
+        if orcid not in in_cff:
+            missing.append(f"CITATION.cff: the ORCID iD {orcid}, which .zenodo.json has for an author")
     return missing
 
 
@@ -219,22 +266,30 @@ def check_files(root: pathlib.Path, cff_text: str, zdata: dict, readme: str, pal
         return UNCHECKED, "the all-versions DOI is not known: Zenodo's record was not read"
     concept_doi = record["conceptdoi"]
     missing = files_missing(cff_text, zdata, readme, palomar_id, concept_doi)
+    titles = ((".zenodo.json", zdata.get("title")), ("CITATION.cff", cff_top_level(cff_text).get("title")))
+    off = [name for name, title in titles if title != record["metadata"].get("title")]
+    title_reason = (
+        f"the record's title is not the one in {' or '.join(off)}. If the owner changed it in the record, "
+        ".zenodo.json and CITATION.cff take the record's title, so that the next release does not bring the old one back"
+    )
+    # Both are said at once: an agent that adds the links should not learn of the title on the next run.
     if missing:
-        return TO_DO, "missing: " + "; ".join(missing)
-    if record["metadata"].get("title") != zdata.get("title"):
-        return TO_DO, (
-            "the record's title is not the one in .zenodo.json. If the owner changed it in the record, "
-            ".zenodo.json and CITATION.cff take the record's title, so that the next release does not bring the old one back"
-        )
+        return TO_DO, "missing: " + "; ".join(missing) + (f". Also, {title_reason}" if off else "")
+    if off:
+        return TO_DO, title_reason
     if not palomar_id:
         return UNCHECKED, "the DOI is in place; the Palomar ID is not known here: run this again with --palomar-id"
     changed = git(root, "status", "--porcelain", "--", *FILES)
-    if changed is not None and changed.strip():
+    if changed is None:
+        return UNCHECKED, "the links are in the files; whether they are committed and pushed could not be read from Git"
+    if changed.strip():
         return TO_DO, "the links are written and not committed"
     ahead = git(root, "rev-list", "--count", "@{upstream}..HEAD", "--", *FILES)
-    if ahead is not None and ahead.strip() not in ("", "0"):
+    if ahead is None:
+        return UNCHECKED, "the links are committed; this branch has no upstream, so whether they are pushed was not checked"
+    if ahead.strip() not in ("", "0"):
         return TO_DO, "the links are committed and not pushed: the push waits for the owner's yes"
-    return NOTHING, "the files name the Palomar entry and the all-versions DOI"
+    return NOTHING, "the files name the Palomar entry and the all-versions DOI, committed and pushed"
 
 
 def with_doi_line(cff_text: str, concept_doi: str) -> str:
@@ -287,7 +342,7 @@ def readme_lines(readme: str, palomar_id: str, concept_doi: str) -> list[str]:
     lines = []
     if palomar_id and palomar_id not in ids_named(readme):
         lines.append(f"- Palomar Registry: [{palomar_id}]({entry_address(palomar_id)})")
-    if concept_doi.lower() not in readme.lower():
+    if not names_doi(readme, concept_doi):
         lines.append(f"- Zenodo archive: [{concept_doi}](https://doi.org/{concept_doi}) (all versions)")
     return lines
 
@@ -295,8 +350,10 @@ def readme_lines(readme: str, palomar_id: str, concept_doi: str) -> list[str]:
 # --- The owner's ORCID record ------------------------------------------------------------------
 
 
-def orcid_lists(works: dict, concept_doi: str) -> bool:
-    """Does this public ORCID answer hold a work with the all-versions DOI among its identifiers?"""
+def orcid_work(works: dict, concept_doi: str) -> list[dict] | None:
+    """The identifiers of the work whose own DOI is the all-versions DOI, in this public ORCID
+    answer; None when there is no such work. "Own" is the relationship ORCID calls Self: a talk or
+    a paper that lists the DOI as something it is part of, or a version of, is another work."""
     def identifiers(holder) -> list[dict]:
         ids = holder.get("external-ids") if isinstance(holder, dict) else None
         found = ids.get("external-id") if isinstance(ids, dict) else None
@@ -304,37 +361,51 @@ def orcid_lists(works: dict, concept_doi: str) -> bool:
 
     groups = works.get("group") if isinstance(works.get("group"), list) else []
     for group in groups:
-        holders = [group] + (group.get("work-summary") if isinstance(group, dict) and isinstance(group.get("work-summary"), list) else [])
-        for holder in holders:
-            for item in identifiers(holder):
-                if str(item.get("external-id-type", "")).lower() == "doi" and same_doi(str(item.get("external-id-value", "")), concept_doi):
-                    return True
-    return False
+        if not isinstance(group, dict):
+            continue
+        summaries = group.get("work-summary") if isinstance(group.get("work-summary"), list) else []
+        every = [item for holder in [group, *summaries] for item in identifiers(holder)]
+        for item in every:
+            if (str(item.get("external-id-type", "")).lower() == "doi"
+                    and same_doi(str(item.get("external-id-value", "")), concept_doi)
+                    and str(item.get("external-id-relationship", "")).lower() == "self"):
+                return every
+    return None
 
 
-def check_orcid(orcids: list[str], concept_doi: str, offline: bool, fetch=fetch_json) -> tuple[str, str]:
+def orcid_lists(works: dict, concept_doi: str) -> bool:
+    return orcid_work(works, concept_doi) is not None
+
+
+def check_orcid(orcids: list[str], concept_doi: str, offline: bool, fetch=fetch_json, palomar_id: str = "") -> tuple[str, str]:
     if not orcids:
-        return NOTHING, "no ORCID iD is on file for an author"
+        return NOTHING, "no ORCID iD is on file for an author, in .zenodo.json or in CITATION.cff"
     if not concept_doi:
         return UNCHECKED, "the all-versions DOI is not known: Zenodo's record was not read"
     where = " and ".join(f"https://orcid.org/{o}" for o in orcids)
     if offline:
         return UNCHECKED, f"read {where} for a work with the DOI {concept_doi}"
-    lacking = []
+    lacking, bare = [], []
     for orcid in orcids:
         try:
             works = fetch(f"{ORCID_PUBLIC}/{orcid}/works")
         except NETWORK_ERRORS as exc:
             reason = f"HTTP {exc.code}" if isinstance(exc, urllib.error.HTTPError) else type(exc).__name__
             return UNCHECKED, f"ORCID's public record could not be read ({reason}): read {where} for a work with the DOI {concept_doi}"
-        if not orcid_lists(works, concept_doi):
+        found = orcid_work(works, concept_doi)
+        if found is None:
             lacking.append(orcid)
+        elif palomar_id and not any(str(i.get("external-id-value", "")).strip() == entry_address(palomar_id) for i in found):
+            bare.append(orcid)
     if lacking:
         return TO_DO, (
-            "no public work with the all-versions DOI at " + " and ".join(f"https://orcid.org/{o}" for o in lacking)
+            "no public work whose own DOI is the all-versions DOI at " + " and ".join(f"https://orcid.org/{o}" for o in lacking)
             + ": the owner adds it, once (the field values are in Stage 6). A work that is not public is not seen here"
         )
-    return NOTHING, "the public record lists a work with the all-versions DOI, which stays right for later releases"
+    why = "the public record lists a work with the all-versions DOI, which stays right for later releases"
+    if bare:
+        why += ". That work does not show the Palomar entry among its identifiers, which Stage 6 gives it as the second one"
+    return NOTHING, why
 
 
 # --- The report --------------------------------------------------------------------------------
@@ -347,7 +418,7 @@ def report(tag: str, record: dict | None, palomar_id: str, rows: list[tuple[str,
         print(f"  All-versions DOI:    {record['conceptdoi']}")
     print(f"  Palomar entry:       {entry_address(palomar_id) if palomar_id else 'not known here'}")
     for note in notes:
-        print(f"  Note: {note}")
+        print(f"  Note: {note}.")
     print()
     width = max(len(name) for name, _, _ in rows)
     for name, state, why in rows:
@@ -425,7 +496,14 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None, fetch=
     if record is None and not record_note:
         record_note = f"Zenodo lists no record of version {version} under this title or this all-versions DOI yet"
     concept_doi = record["conceptdoi"] if record else ""
-    orcids = zenodo_orcids(zdata)
+    orcids = author_orcids(zdata, cff_text)
+    if palomar_id:
+        label = re.search(re.escape(palomar_id) + r",?\s+(?:version\s+|v)(\d+)", readme)
+        if label:
+            notes.append(
+                f"README.md names version {label.group(1)} of the entry. Check that it is the current one, "
+                "or drop the number: a link that names no version stays right"
+            )
 
     if args.write:
         if not concept_doi:
@@ -453,7 +531,7 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None, fetch=
     rows = [
         ("Zenodo record", *(check_record(record, palomar_id, orcids) if record else (UNCHECKED, record_note))),
         ("This repository", *check_files(root, cff_text, zdata, readme, palomar_id, record)),
-        ("ORCID", *check_orcid(orcids, concept_doi, args.offline, fetch)),
+        ("ORCID", *check_orcid(orcids, concept_doi, args.offline, fetch, palomar_id)),
     ]
     return report(tag, record, palomar_id, rows, notes)
 
