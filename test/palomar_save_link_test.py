@@ -230,6 +230,31 @@ class SaveLink(unittest.TestCase):
         self.assertLess(max(len(line) for line in self.out.splitlines()), 200)
 
 
+class WhatIsLeftBehindAndWhatBreaksOff(unittest.TestCase):
+    def test_a_file_left_by_a_run_that_was_killed_is_not_in_the_way(self):
+        with tempfile.TemporaryDirectory() as folder:
+            token_file = pathlib.Path(folder) / ".palomar" / "token"
+            token_file.parent.mkdir()
+            left = token_file.parent / f".token.{os.getpid()}.new"
+            left.write_text("left behind\n")
+            monitor.write_link(token_file, LINK + "\n")
+            self.assertEqual(token_file.read_text(), LINK + "\n")
+            self.assertEqual(stat.S_IMODE(token_file.stat().st_mode), 0o600)
+            self.assertEqual(sorted(path.name for path in token_file.parent.iterdir()), [left.name, "token"])
+
+    def test_an_answer_that_breaks_off_ends_the_wait_with_one_line_and_no_traceback(self):
+        def broken(url, token=""):
+            raise http.client.IncompleteRead(b"")
+
+        args = unittest.mock.Mock(interval=None, timeout=60)
+        said = io.StringIO()
+        with unittest.mock.patch.object(monitor, "fetch_json", broken), contextlib.redirect_stderr(said):
+            self.assertEqual(monitor.cmd_wait(args, TOKEN, [TOKEN]), 1)
+        self.assertTrue(said.getvalue().startswith("error: "), said.getvalue())
+        self.assertEqual(said.getvalue().count("\n"), 1)
+        self.assertNotIn(TOKEN, said.getvalue())
+
+
 class NoTokenLeavesThisHost(unittest.TestCase):
     """The monitor's own request, against two servers on this machine: one answers every request
     with a redirect to the other, which notes what reaches it."""

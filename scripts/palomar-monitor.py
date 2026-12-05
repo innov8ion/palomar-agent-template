@@ -130,7 +130,8 @@ def write_link(token_file: pathlib.Path, text: str) -> None:
         raise OSError("a symbolic link is in the way of .palomar/token; remove it and run this again")
     folder.mkdir(mode=0o700, exist_ok=True)
     os.chmod(folder, 0o700)
-    fresh = folder / f".token.{os.getpid()}.new"
+    # The name is new each time, so a file left behind by a run that was killed is never in the way.
+    fresh = folder / f".token.{os.getpid()}.{os.urandom(4).hex()}.new"
     descriptor = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
@@ -371,7 +372,7 @@ def cmd_wait(args: argparse.Namespace, token: str, secrets: list[str]) -> int:
         except urllib.error.HTTPError as exc:
             print(format_http_error(exc, secrets), file=sys.stderr)
             return 1
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
             print(redact(f"error: {exc}", secrets), file=sys.stderr)
             return 1
 
@@ -426,7 +427,7 @@ def cmd_ready(root: pathlib.Path, args: argparse.Namespace, token: str, secrets:
     except urllib.error.HTTPError as exc:
         print(format_http_error(exc, secrets), file=sys.stderr)
         return 1
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
         print(redact(f"error: {exc}", secrets), file=sys.stderr)
         return 1
 
@@ -458,7 +459,7 @@ def cmd_ready(root: pathlib.Path, args: argparse.Namespace, token: str, secrets:
         else:
             print(format_http_error(exc, secrets), file=sys.stderr)
         hard_fail = True
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
         print(redact(f"error: {exc}", secrets), file=sys.stderr)
         return 1
 
@@ -640,7 +641,7 @@ def cmd_registered(root: pathlib.Path, args: argparse.Namespace) -> int:
             return 3
         print(format_http_error(exc, []), file=sys.stderr)
         return 1
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
@@ -658,7 +659,7 @@ def cmd_registered(root: pathlib.Path, args: argparse.Namespace) -> int:
             return 3
         print(format_http_error(exc, []), file=sys.stderr)
         return 1
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
@@ -749,7 +750,7 @@ def main() -> int:
     except urllib.error.HTTPError as exc:
         print(format_http_error(exc, secrets), file=sys.stderr)
         return 1
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
         print(redact(f"error: {exc}", secrets), file=sys.stderr)
         return 1
 
@@ -765,7 +766,7 @@ def main() -> int:
             else:
                 print(format_http_error(exc, secrets), file=sys.stderr)
                 return 1
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
             print(redact(f"error: {exc}", secrets), file=sys.stderr)
             return 1
     return 0
