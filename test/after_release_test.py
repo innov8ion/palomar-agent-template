@@ -542,6 +542,13 @@ class Parts(unittest.TestCase):
         self.assertIn(f"doi: {CONCEPT}", replaced)
         self.assertTrue(after.with_doi_line("title: x\n", CONCEPT).endswith(f"doi: {CONCEPT}\n"))
 
+    def test_the_readme_lines_offered_are_the_ones_the_check_calls_missing(self):
+        both = after.readme_lines(README_BARE, PID, CONCEPT)
+        self.assertEqual(len(both), 2)
+        no_scheme = README_BARE + f"palomar-registry.org/entry.html?id={PID} and doi.org/{CONCEPT}\n"
+        self.assertEqual(after.readme_lines(no_scheme, PID, CONCEPT), both)
+        self.assertEqual(after.readme_lines(README_LINKED, PID, CONCEPT), [])
+
     def test_an_entry_is_recognised_only_by_its_whole_id(self):
         self.assertEqual(after.ids_named(f"see {ENTRY} and {ENTRY} again"), [PID])
         self.assertEqual(after.ids_named(f"{ENTRY}9"), [])

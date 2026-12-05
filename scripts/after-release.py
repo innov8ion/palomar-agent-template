@@ -358,7 +358,7 @@ def readme_lines(readme: str, palomar_id: str, concept_doi: str) -> list[str]:
     """The links README.md lacks, as list items. Neither names a version, so that a later
     release leaves them right."""
     lines = []
-    if palomar_id and palomar_id not in ids_named(readme):
+    if palomar_id and not names_entry(readme, palomar_id):
         lines.append(f"- Palomar Registry: [{palomar_id}]({entry_address(palomar_id)})")
     if not names_doi(readme, concept_doi):
         lines.append(f"- Zenodo archive: [{concept_doi}](https://doi.org/{concept_doi}) (all versions)")
