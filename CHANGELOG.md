@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.16.0 — 2026-12-04
+
+New:
+- **An agent that can operate a browser may offer to fill the two forms of Stage 6, step 3:** the edit of the Zenodo record and the ORCID entry. Until now both said "make it yourself only if the owner asks", so an owner had to know that they could ask. The offer is made once, for the two forms together, and a form the owner declines or passes over is not offered again. It is made only where the owner can use the same browser page themself, since they sign in there.
+- **The conditions are stated once, at the top of Stage 6** (Steps in the owner's browser). The owner signs in: the agent never types a password or a code, passes a CAPTCHA, or approves a request for access. The agent fills the form from the files and from this stage's values, stops before the button that saves, reads back what is entered, and presses the button only on the owner's yes to that question. It reads the public page afterwards and reports what that shows. If the form fails, or the owner says no to saving, it hands the step back, leaves the form as it stands and tries no other route.
+- **What a session in someone's account needs besides:** a page that is signed in already is checked to be the owner's account before anything is typed; the forms are filled one at a time, and the yes to saving is for that form, in this conversation; where a form keeps drafts, the yes is about the button that makes the change public; nothing from a signed-in page is kept, in the repository or in a report.
+- **A guardrail in `AGENTS.md`** says the same in a few sentences.
+- The heading of Stage 6 no longer says "Manual": it is "Zenodo Release & ORCID Entry". Other text refers to the stage by its number.
+
+Unchanged:
+- A harness with no browser tool makes no offer; both steps are the owner's, as before.
+- Step 1, switching Zenodo on, is the owner's alone: it can ask them to give Zenodo access to their GitHub account.
+- Submitting and registering at Palomar, sending the note to the paper's authors, and sending a debrief are never the agent's, with any tool.
+
+No script changes. This changes Stage 6 and the submission guardrails, so `./scripts/update-guidance.sh` stops for the owner (exit 3) before applying it.
+
 ## 0.15.1 — 2026-12-04
 
 From the first time a registered entry was taken to a second version: its repository had a registry title and a different archive title, each as its owner wanted it, and the submission card's rule would have stopped for that.
