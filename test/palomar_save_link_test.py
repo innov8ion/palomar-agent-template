@@ -8,6 +8,8 @@ Usage: python3 test/palomar_save_link_test.py
 from __future__ import annotations
 
 import contextlib
+import http.client
+import http.server
 import importlib.util
 import io
 import os
@@ -17,8 +19,11 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+import unittest.mock
 import urllib.error
+import urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "palomar-monitor.py"
@@ -91,7 +96,11 @@ class SaveLink(unittest.TestCase):
 
     def test_other_text_is_refused_and_nothing_is_kept(self):
         for pasted in ("", "\n", "hello there", "https://example.org/s#" + TOKEN, "short", LINK + " and more",
-                       "python3 scripts/palomar-monitor.py --review"):
+                       "python3 scripts/palomar-monitor.py --review",
+                       # A paste cut short by the terminal, control characters, and a second "#": each would
+                       # break the request's header or hide the link from the redaction.
+                       LINK + "\u2026", TOKEN + "\u00e9", LINK + "\x00", LINK + "\x1b[201~", "\x1b[200~" + LINK,
+                       LINK + "#trailing-text-here", "https://submit.palomar-registry.org/s#" + TOKEN + "\u0661"):
             with self.subTest(pasted=pasted):
                 self.assertEqual(self.save(pasted), 1)
                 self.assertTrue(self.first_line().startswith("NOT saved:"))
@@ -125,6 +134,73 @@ class SaveLink(unittest.TestCase):
                 self.assertTrue(self.first_line().startswith("Saved, but not checked:"), self.out)
                 self.assertEqual(self.file.read_text(encoding="utf-8"), LINK + "\n")
 
+    def test_spaces_around_the_paste_are_dropped(self):
+        self.assertEqual(self.save(f"  {LINK} \n"), 0)
+        self.assertEqual(self.file.read_text(encoding="utf-8"), LINK + "\n")
+
+    def test_the_file_is_made_anew_and_is_the_owners_alone(self):
+        # An earlier file that others could read, in a folder that others could list.
+        self.file.parent.mkdir(mode=0o755)
+        os.chmod(self.file.parent, 0o755)
+        self.file.write_text("an earlier line\n", encoding="utf-8")
+        os.chmod(self.file, 0o644)
+        earlier = self.file.stat().st_ino
+        self.assertEqual(self.save(LINK), 0)
+        self.assertEqual(stat.S_IMODE(self.file.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(self.file.parent.stat().st_mode), 0o700)
+        self.assertNotEqual(self.file.stat().st_ino, earlier, "the link was never written into the earlier, readable file")
+        self.assertEqual([entry.name for entry in self.file.parent.iterdir()], ["token"], "nothing is left beside it")
+
+    def test_a_failed_write_leaves_an_earlier_link_whole(self):
+        self.assertEqual(self.save(LINK), 0)
+        os.chmod(self.file.parent, 0o500)
+        self.addCleanup(os.chmod, self.file.parent, 0o700)
+        with unittest.mock.patch.object(monitor.os, "chmod", lambda *a, **k: None):
+            code = self.save("https://submit.palomar-registry.org/s#" + "another0" * 4)
+        os.chmod(self.file.parent, 0o700)
+        self.assertEqual(code, 1)
+        self.assertTrue(self.first_line().startswith("NOT saved: .palomar/token could not be written"))
+        self.assertEqual(self.file.read_text(encoding="utf-8"), LINK + "\n")
+        self.assertEqual([entry.name for entry in self.file.parent.iterdir()], ["token"])
+
+    def test_it_does_not_write_into_a_folder_that_is_a_symbolic_link(self):
+        elsewhere = self.root / "elsewhere"
+        elsewhere.mkdir()
+        (self.root / ".palomar").symlink_to(elsewhere, target_is_directory=True)
+        self.assertEqual(self.save(LINK), 1)
+        self.assertTrue(self.first_line().startswith("NOT saved: a symbolic link is in the way of .palomar/token"))
+        self.assertEqual(list(elsewhere.iterdir()), [])
+        self.assertEqual(self.asked, [])
+
+    def test_it_refuses_where_git_cannot_say(self):
+        # A repository that Git will not read: the answer is neither yes nor no.
+        shutil.rmtree(self.root / ".git")
+        (self.root / ".git").write_text("not a git folder\n", encoding="utf-8")
+        self.assertEqual(self.save(LINK), 1)
+        self.assertTrue(self.first_line().startswith("NOT saved: Git could not say whether it ignores .palomar/token"))
+        self.assertFalse(self.file.exists())
+        self.assertEqual(self.asked, [])
+
+    def test_a_request_that_fails_in_any_way_is_said_and_not_a_crash(self):
+        def raising(exc):
+            def fetch(url, token=""):
+                raise exc
+            return fetch
+        for exc in (http.client.IncompleteRead(b""), http.client.BadStatusLine("x"), ValueError(f"Invalid header value b'Bearer {TOKEN}'"),
+                    UnicodeEncodeError("latin-1", "x", 0, 1, "ordinal not in range(256)"), TimeoutError()):
+            with self.subTest(exc=type(exc).__name__):
+                self.assertEqual(self.save(LINK, fetch=raising(exc)), 0)
+                self.assertTrue(self.first_line().startswith("Saved, but not checked:"))
+
+    def test_the_link_is_redacted_as_an_address_would_carry_it(self):
+        token = "madeup+/=0123456789abcdef"
+        carried = urllib.parse.quote(token, safe="")
+        self.assertNotEqual(carried, token)
+        answer = {"status": f"see {carried}", "source": {"repository": "someone/a-paper", "commit": "c" * 40}}
+        self.assertEqual(self.save(token, fetch=lambda url, token="": answer), 0)
+        self.assertNotIn(carried, self.out)
+        self.assertNotIn(token, self.out)
+
     def test_it_refuses_where_git_would_not_ignore_the_file(self):
         (self.root / ".gitignore").write_text("", encoding="utf-8")
         self.assertEqual(self.save(LINK), 1)
@@ -142,8 +218,9 @@ class SaveLink(unittest.TestCase):
         self.file.parent.mkdir()
         self.file.symlink_to(elsewhere)
         self.assertEqual(self.save(LINK), 1)
-        self.assertTrue(self.first_line().startswith("NOT saved: .palomar/token could not be written"))
+        self.assertTrue(self.first_line().startswith("NOT saved: a symbolic link is in the way of .palomar/token"))
         self.assertEqual(elsewhere.read_text(encoding="utf-8"), "kept\n")
+        self.assertEqual(self.asked, [])
 
     def test_what_palomar_answers_is_printed_without_the_link_or_control_characters(self):
         answer = {"status": f"odd\x1b[31m {LINK}", "source": {"repository": "r" * 500, "commit": f"see {TOKEN}"}}
@@ -151,6 +228,70 @@ class SaveLink(unittest.TestCase):
         self.assertNotIn("\x1b", self.out)
         self.assertIn("<REDACTED>", self.out)
         self.assertLess(max(len(line) for line in self.out.splitlines()), 200)
+
+
+class NoTokenLeavesThisHost(unittest.TestCase):
+    """The monitor's own request, against two servers on this machine: one answers every request
+    with a redirect to the other, which notes what reaches it."""
+
+    def setUp(self):
+        self.reached = []
+        test = self
+
+        class Second(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                test.reached.append(self.headers.get("Authorization"))
+                body = b'{"status": "from the second server"}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        self.second = http.server.HTTPServer(("127.0.0.1", 0), Second)
+        target = f"http://127.0.0.1:{self.second.server_address[1]}/elsewhere"
+
+        class First(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header("Location", target)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        self.first = http.server.HTTPServer(("127.0.0.1", 0), First)
+        for server in (self.first, self.second):
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        self.url = f"http://127.0.0.1:{self.first.server_address[1]}/api/submission"
+
+    def test_a_request_with_the_token_follows_no_redirect(self):
+        with self.assertRaises(urllib.error.HTTPError) as raised:
+            monitor.fetch_json(self.url, TOKEN)
+        raised.exception.close()
+        self.assertEqual(raised.exception.code, 302)
+        self.assertEqual(self.reached, [], "the second server was never asked")
+
+    def test_a_request_without_one_follows_it_as_before(self):
+        self.assertEqual(monitor.fetch_json(self.url), {"status": "from the second server"})
+        self.assertEqual(self.reached, [None])
+
+    def test_saving_a_link_that_is_answered_with_a_redirect_keeps_it_unchecked(self):
+        root = pathlib.Path(tempfile.mkdtemp(prefix="save-link-test."))
+        self.addCleanup(shutil.rmtree, root, True)
+        out = io.StringIO()
+        with unittest.mock.patch.object(monitor, "SUBMIT_BASE", self.url.rsplit("/api/", 1)[0]), contextlib.redirect_stdout(out):
+            code = monitor.cmd_save_link(root, read=lambda: LINK)
+        self.assertEqual(code, 0)
+        self.assertTrue(out.getvalue().startswith("Saved, but not checked: Palomar could not be asked (HTTP 302)"))
+        self.assertNotIn(TOKEN, out.getvalue())
+        self.assertEqual(self.reached, [])
 
 
 class FromAnotherFolder(unittest.TestCase):
@@ -174,6 +315,20 @@ class FromAnotherFolder(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertTrue(result.stdout.startswith("NOT saved:"))
         self.assertFalse((self.root / ".palomar").exists())
+
+    def test_save_link_takes_no_token_on_the_command_line(self):
+        result = self.run_script("--save-link", "--token", LINK, pasted=LINK + "\n")
+        self.assertEqual(result.returncode, 2)
+        self.assertTrue(result.stderr.startswith("error: --save-link takes no --token"))
+        self.assertNotIn(TOKEN, result.stdout + result.stderr)
+        self.assertFalse((self.root / ".palomar").exists())
+
+    def test_a_file_with_no_link_in_it_is_said(self):
+        (self.root / ".palomar").mkdir()
+        (self.root / ".palomar" / "token").write_text("  \n\n", encoding="utf-8")
+        result = self.run_script("--wait")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(".palomar/token is here (4 bytes) and no link could be read from it", result.stderr)
 
     def test_no_link_saved_says_how_to_save_one(self):
         result = self.run_script("--wait")

@@ -20,6 +20,7 @@ import argparse
 import datetime
 import getpass
 import hashlib
+import http.client
 import json
 import os
 import pathlib
@@ -30,6 +31,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 SUBMIT_BASE = "https://submit.palomar-registry.org"
@@ -47,10 +49,11 @@ SETTLED_STATUSES = {
 SLOW_POLL_STATUSES = {"awaiting-review", "review-ready"}
 PALOMAR_ID_RE = re.compile(r"^PALOMAR-\d{4}-\d{2}-\d{2}-\d{6}$")
 STATUS_LINK_RE = re.compile(r"https://submit\.palomar-registry\.org/s#[^\s\"'}\]]+")
-# What --save-link keeps: one line with no spaces, the status page's address or the part of it
-# after "#". This only keeps other text out of the file; whether the link is good is Palomar's
-# answer, asked straight after.
-LINK_FORM_RE = re.compile(r"https://submit\.palomar-registry\.org/s#[^\s\"'}\]]{16,}|[A-Za-z0-9._~+/=-]{16,}")
+# What --save-link keeps: one line, the status page's address or the part of it after "#", and
+# that part in plain ASCII with no "#" of its own. So nothing that is kept can break a request
+# header or hide from the redaction. This only keeps other text out of the file; whether the link
+# is good is Palomar's answer, asked straight after.
+LINK_FORM_RE = re.compile(r"(?:https://submit\.palomar-registry\.org/s#)?[A-Za-z0-9._~+/=-]{16,}", re.ASCII)
 SAVE_PROMPT = "Paste the Palomar status link (nothing shows as you paste), then press Enter: "
 
 REGISTRATION_UNDER_WAY_MSG = (
@@ -106,13 +109,40 @@ def shown(value, secrets: list[str], limit: int = 120) -> str:
     return cleaned[:limit]
 
 
-def git_ignores(root: pathlib.Path, path: pathlib.Path) -> bool | None:
-    """Whether Git ignores `path` in the repository at `root`; None where that cannot be asked."""
+def git_ignores(root: pathlib.Path, relative: str) -> bool | None:
+    """Whether Git ignores `relative` in the repository at `root`; None where Git gave no answer."""
     try:
-        result = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", str(path)], capture_output=True)
+        result = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", relative], capture_output=True)
     except OSError:
         return None
     return {0: True, 1: False}.get(result.returncode)
+
+
+def write_link(token_file: pathlib.Path, text: str) -> None:
+    """Keep `text` in `token_file`, readable by the owner alone from the first byte.
+
+    It is written to a new file of its own and then moved into place, so an earlier file with wider
+    permissions never holds it, and an earlier link is whole until the new one is. Nothing is
+    written through a symbolic link, whether the file's or its folder's.
+    """
+    folder = token_file.parent
+    if folder.is_symlink() or token_file.is_symlink():
+        raise OSError("a symbolic link is in the way of .palomar/token; remove it and run this again")
+    folder.mkdir(mode=0o700, exist_ok=True)
+    os.chmod(folder, 0o700)
+    fresh = folder / f".token.{os.getpid()}.new"
+    descriptor = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            os.fchmod(handle.fileno(), 0o600)
+            handle.write(text)
+        os.replace(fresh, token_file)
+    except BaseException:
+        try:
+            os.unlink(fresh)
+        except OSError:
+            pass
+        raise
 
 
 def read_link() -> str:
@@ -146,12 +176,28 @@ def cmd_save_link(root: pathlib.Path, read=read_link, fetch=None) -> int:
     fetch = fetch or fetch_json
     token_file = root / ".palomar" / "token"
     nothing_kept = "Nothing was kept or changed."
-    if git_ignores(root, token_file) is False:
+    if token_file.parent.is_symlink() or token_file.is_symlink():
         print(
-            "NOT saved: Git does not ignore .palomar/token in this repository, so the link could be "
-            f"committed. Add the line /.palomar/ to .gitignore, then run this again. {nothing_kept}"
+            "NOT saved: a symbolic link is in the way of .palomar/token in this repository, and the link is "
+            f"not written through one. Remove it, then run this again. {nothing_kept}"
         )
         return 1
+    # Asked only where this is a Git repository, and there the answer has to be yes: where Git
+    # cannot say (it is missing, or refuses the folder), the link is not written either.
+    if (root / ".git").exists():
+        ignored = git_ignores(root, ".palomar/token")
+        if ignored is False:
+            print(
+                "NOT saved: Git does not ignore .palomar/token in this repository, so the link could be "
+                f"committed. Add the line /.palomar/ to .gitignore, then run this again. {nothing_kept}"
+            )
+            return 1
+        if ignored is None:
+            print(
+                "NOT saved: Git could not say whether it ignores .palomar/token in this repository, so the "
+                f"link could be committed. Run `git status` here to see what Git reports. {nothing_kept}"
+            )
+            return 1
     try:
         raw = read().strip()
     except (EOFError, KeyboardInterrupt):
@@ -166,8 +212,9 @@ def cmd_save_link(root: pathlib.Path, read=read_link, fetch=None) -> int:
             f"page, which begins {SUBMIT_BASE}/s# . {nothing_kept} Copy it from the page and run this again."
         )
         return 1
-    token = raw.rsplit("#", 1)[-1]
-    secrets = [raw, token]
+    token = raw.split("#", 1)[-1]
+    # Also as an address would carry it, in case an error message quotes it that way.
+    secrets = [raw, token, urllib.parse.quote(token, safe="")]
 
     submission: dict | None = None
     unchecked = ""
@@ -183,16 +230,13 @@ def cmd_save_link(root: pathlib.Path, read=read_link, fetch=None) -> int:
             )
             return 1
         unchecked = f"HTTP {exc.code}"
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError) as exc:
+        # ValueError covers an answer that is not JSON and a request that could not be formed.
         unchecked = shown(exc, secrets)
 
-    replaced = token_file.is_file() and token_file.stat().st_size > 0
     try:
-        token_file.parent.mkdir(mode=0o700, exist_ok=True)
-        descriptor = os.open(token_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            handle.write(raw + "\n")
-        os.chmod(token_file, 0o600)
+        replaced = token_file.is_file() and token_file.stat().st_size > 0
+        write_link(token_file, raw + "\n")
     except OSError as exc:
         print(f"NOT saved: .palomar/token could not be written ({shown(exc, secrets)}).")
         return 1
@@ -225,6 +269,8 @@ def missing_link_lines(root: pathlib.Path) -> list[str]:
     try:
         if here.is_file() and here.stat().st_size == 0:
             lines.append("  .palomar/token is here and is empty: the paste did not reach it.")
+        elif here.is_file():
+            lines.append(f"  .palomar/token is here ({here.stat().st_size} bytes) and no link could be read from it.")
         if above.is_file():
             lines.append(
                 f"  A .palomar/token is in the folder above this repository ({above.parent}, "
@@ -237,6 +283,15 @@ def missing_link_lines(root: pathlib.Path) -> list[str]:
     return lines
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A request that carries the token follows no redirect: urllib would send the same
+    Authorization header on to wherever the answer points, another host included. The 30x answer
+    is then reported as the HTTP error it is."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def fetch_json(url: str, token: str = "") -> dict:
     headers = {
         "Accept": "application/json",
@@ -245,7 +300,8 @@ def fetch_json(url: str, token: str = "") -> dict:
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    opener = urllib.request.build_opener(NoRedirect) if token else urllib.request.build_opener()
+    with opener.open(req, timeout=30) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -653,12 +709,20 @@ def main() -> int:
     parser.add_argument(
         "--save-link",
         action="store_true",
-        help="Ask for the status link without showing it, check it with Palomar, and keep it in .palomar/token",
+        help="For the owner, in their own terminal (an agent never runs this): ask for the status link "
+        "without showing it, check it with Palomar, and keep it in .palomar/token",
     )
     args = parser.parse_args()
 
     root = pathlib.Path(__file__).resolve().parents[1]
     if args.save_link:
+        if args.token:
+            print(
+                "error: --save-link takes no --token. It asks for the link itself, so that the link stays "
+                "out of the shell's history. Nothing was kept or changed.",
+                file=sys.stderr,
+            )
+            return 2
         return cmd_save_link(root)
     if args.registered:
         return cmd_registered(root, args)
